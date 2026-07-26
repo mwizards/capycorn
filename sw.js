@@ -1,4 +1,4 @@
-const CACHE = 'capycorn-v2';
+const CACHE = 'capycorn-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -10,6 +10,11 @@ const ASSETS = [
   './capybara-jump.html',
   './capy-vs-unicorn.html',
   './capy-salon.html',
+  './capycorn-defenders.html',
+  './assets/cheetahs/normal.png',
+  './assets/cheetahs/swift.png',
+  './assets/cheetahs/tanky.png',
+  './assets/cheetahs/boss.png',
   './assets/branding/capybara-snackdown-logo.png',
   './assets/branding/icon-180.png',
   './assets/branding/icon-192.png',

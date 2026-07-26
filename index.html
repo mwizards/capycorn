@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-    <meta name="description" content="Choose from seven colorful, touch-friendly games in the Capycorn Arcade.">
+    <meta name="description" content="Choose from eight colorful games in the Capycorn Arcade.">
   <meta name="theme-color" content="#20133f">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
@@ -202,6 +202,11 @@
 
     .race { --accent: #8ef1ff; --accent2: #ff8ad8; }
     .salon { --accent: #ff9dc6; --accent2: #b58cff; }
+    .defenders { --accent: #7fe3ff; --accent2: #ffd15c; }
+    .defenders-art { display: flex; align-items: center; justify-content: center; gap: 6px; }
+    .defenders-capy { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 8px 6px #08031377); }
+    .defenders-diamonds { font-size: 26px; letter-spacing: -4px; filter: drop-shadow(0 5px 5px #08031377); }
+    .defenders-cheetah { width: 84px; height: 84px; object-fit: contain; transform: scaleX(-1); filter: drop-shadow(0 8px 6px #08031377); }
     .salon-art { display: flex; align-items: center; justify-content: center; gap: 4px; }
     .salon-capy { width: 96px; height: 96px; object-fit: contain; filter: drop-shadow(0 8px 6px #08031377); }
     .salon-tools { display: flex; flex-direction: column; gap: 2px; font-size: 30px; line-height: 1.1; filter: drop-shadow(0 6px 5px #08031377); }
@@ -244,7 +249,7 @@
   <main class="shell">
     <header class="hero">
       <div>
-        <p class="eyebrow">Seven worlds · one happy place</p>
+        <p class="eyebrow">Eight worlds · one happy place</p>
         <h1>Capycorn Arcade</h1>
         <p>Pick an adventure and jump straight in. Every game works with touch, and most have keyboard controls too.</p>
       </div>
@@ -336,11 +341,24 @@
           <span class="salon-unicorn">🦄</span>
         </div>
       </a>
+      <a class="game-card defenders wide" href="capycorn-defenders.html" data-key="8">
+        <div class="card-copy">
+          <div class="card-top"><span class="number">8</span><span class="genre">2-player shooter</span></div>
+          <h2>Capycorn Defenders</h2>
+          <p>Team up! Capy (WASD) and Corn (arrows) fire diamonds to bonk the cheetah invasion before they raid the orange basket.</p>
+          <span class="play">Play game <span>▶</span></span>
+        </div>
+        <div class="card-art defenders-art" aria-hidden="true">
+          <img class="defenders-capy" src="assets/capy-reference/chill-capy.png" alt="">
+          <span class="defenders-diamonds">💎💎💎</span>
+          <img class="defenders-cheetah" src="assets/cheetahs/normal.png" alt="">
+        </div>
+      </a>
     </section>
 
     <footer class="footer">
       <span>Tap a card to start · Use your browser’s Back button to return</span>
-      <span>Keyboard: <kbd>1</kbd>–<kbd>7</kbd> picks a game</span>
+      <span>Keyboard: <kbd>1</kbd>–<kbd>8</kbd> picks a game</span>
     </footer>
   </main>
 

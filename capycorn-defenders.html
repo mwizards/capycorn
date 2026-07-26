@@ -260,12 +260,12 @@ function update(dt) {
           floatText(c.x, c.y - c.r, 'BONK! +' + c.pts, '#ffd560', c.type === 'boss' ? 34 : 24);
           if (c.carrying) {
             c.carrying = false;
-            powerups.push({ x: c.x, y: c.y, type: 'orange', vx: -30, life: 12, bob: 0 });
+            powerups.push({ x: c.x, y: c.y, type: 'orange', vx: -160, life: 16, bob: 0 });
             sfx.drop();
           }
           const drops = c.type === 'boss' ? 2 : (Math.random() < 0.12 ? 1 : 0);
           for (let i = 0; i < drops; i++) {
-            powerups.push({ x: c.x + i * 30, y: c.y + i * 24, type: Math.random() < 0.5 ? 'triple' : 'rapid', vx: -30, life: 12, bob: Math.random() * 6 });
+            powerups.push({ x: c.x + i * 30, y: c.y + i * 24, type: Math.random() < 0.5 ? 'triple' : 'rapid', vx: -160, life: 16, bob: Math.random() * 6 });
           }
         } else sfx.bonk();
         return false;
@@ -277,7 +277,7 @@ function update(dt) {
   // powerups
   powerups = powerups.filter((u) => {
     u.x += u.vx * dt; u.bob += dt * 4; u.life -= dt;
-    if (u.x < 90) u.vx = 0;
+    if (u.x < 250 + (u.bob % 1) * 100) u.vx = 0; // park well inside the heroes' zone
     for (const [pi, p] of players.entries()) {
       const dx = u.x - p.x, dy = u.y - p.y;
       if (dx * dx + dy * dy < 45 * 45) {

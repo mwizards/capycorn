@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SR.gl demo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #cfe6ff; }
+  canvas { display: block; width: 100vw; height: 100vh; }
+  #hud { position: fixed; left: 8px; top: 8px; font: 700 13px ui-rounded, "Trebuchet MS", system-ui, sans-serif; color: #2b1d14;
+         background: rgba(255, 255, 255, 0.75); border-radius: 10px; padding: 4px 10px; pointer-events: none; }
+  #sr-selftest { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<pre id="sr-selftest"></pre>
+<script src="../gl.js"></script>
+<script>
+(function () {
+  var SR = globalThis.SR, G = SR.gl;
+  var q = new URLSearchParams(location.search);
+  var split = q.get('split') === '1';
+  var t0 = parseFloat(q.get('t') || '0');
+  if (!G.init(document.getElementById('c'), { dprCap: split ? 1.5 : 2 })) return;
+
+  var TAU = Math.PI * 2;
+  function hex(h) { return [parseInt(h.substr(1, 2), 16) / 255, parseInt(h.substr(3, 2), 16) / 255, parseInt(h.substr(5, 2), 16) / 255]; }
+
+  // ---------- world look (?look=canyon shows a sunset with mesas) ----------
+  var canyon = q.get('look') === 'canyon';
+  if (canyon) {
+    G.setSky({ top: hex('#5b6fd6'), horizon: hex('#ffc89a'), bottom: hex('#e7a77a'),
+      sun: { dir: [-0.6, 0.12, 0.8], color: hex('#ffb347'), size: 0.09 }, clouds: { count: 5, seed: 9, color: hex('#ffe3f0'), shade: hex('#f5a7b8'), edge: hex('#b0628a') } });
+    G.setFog(hex('#ffc89a'), 90, 380);
+    G.setLight({ dir: [-0.6, 0.6, 0.6], color: [0.82, 0.68, 0.56], sky: [0.46, 0.42, 0.56], ground: [0.38, 0.28, 0.26] });
+  } else {
+    G.setSky({ top: hex('#4f9bea'), horizon: hex('#d6ecff'), bottom: hex('#b9d9a0'),
+      sun: { dir: [0.5, 0.42, 0.75], color: hex('#ffe58a'), size: 0.07 }, clouds: { count: 7, seed: 5 } });
+    G.setFog(hex('#d6ecff'), 90, 380);
+    G.setLight({ dir: [0.5, 0.85, 0.45] });
+  }
+
+  // ---------- textures ----------
+  var grassTex = G.makeTexture(256, 256, function (ctx, w, h) {
+    var r = G.rng(3);
+    ctx.fillStyle = canyon ? '#e2a66b' : '#7cc95a'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 900; i++) {
+      var x = r() * w, y = r() * h;
+      ctx.fillStyle = (canyon ? ['#d39459', '#eab57c', '#cf8f55', '#f0c08c'] : ['#6dbb4f', '#8bd465', '#74c255', '#9adf70'])[i % 4];
+      ctx.fillRect(x, y, 2 + r() * 3, 5 + r() * 6);
+    }
+    for (i = 0; i < 14; i++) { // little flowers
+      var fx = r() * w, fy = r() * h;
+      ctx.fillStyle = ['#fff6d5', '#ffd1e8', '#fff'][i % 3];
+      ctx.beginPath(); ctx.arc(fx, fy, 3, 0, TAU); ctx.fill();
+      ctx.fillStyle = '#ffcf3a'; ctx.beginPath(); ctx.arc(fx, fy, 1.3, 0, TAU); ctx.fill();
+    }
+  }, { repeat: true });
+  var roadTex = G.makeTexture(256, 256, function (ctx, w, h) {
+    var r = G.rng(9);
+    ctx.fillStyle = '#9a96a8'; ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < 1400; i++) { ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(40,30,60,0.08)'; ctx.fillRect(r() * w, r() * h, 2, 2); }
+    ctx.fillStyle = '#fffaf0'; ctx.fillRect(10, 0, 8, h); ctx.fillRect(w - 18, 0, 8, h);       // edge lines
+    ctx.fillStyle = '#ffd54a'; ctx.fillRect(w / 2 - 4, 0, 8, h * 0.5);                         // dashed centre
+  }, { repeat: true });
+
+  // ---------- static meshes ----------
+  var gb = G.builder(); gb.quad({ size: [900, 900], uv: [110, 110] });
+  var ground = gb.build({ name: 'ground', outline: false });
+
+  var path = [];
+  for (var i = 0; i < 96; i++) {
+    var t = i / 96 * TAU;
+    path.push([Math.sin(t) * 44 * (1 + 0.12 * Math.sin(2 * t)), 0, Math.cos(t) * 30]);
+  }
+  var rb = G.builder(); rb.ribbon({ path: path, closed: true, from: -7.5, to: 7.5, y: 0.02, vScale: 10 });
+  var road = rb.build({ name: 'road', outline: false });
+  var cb = G.builder();
+  [[-8.6, -7.5], [7.5, 8.6]].forEach(function (span) {
+    cb.extrude({ path: path, closed: true, shape: [[span[0], 0], [span[1], 0], [span[1], 0.22], [span[0], 0.22]],
+      colorFn: function (seg) { return seg % 2 ? [0.96, 0.95, 0.92] : [0.93, 0.27, 0.25]; } });
+  });
+  var curbs = cb.build({ name: 'curbs' });
+
+  // orange trees, merged into one mesh (one draw call + outline)
+  var tb = G.builder(), tr = G.rng(21), treeSpots = [];
+  for (i = 0; i < 46; i++) {
+    var a = tr() * TAU, rad = 62 + tr() * 70, x = Math.sin(a) * rad, z = Math.cos(a) * rad * 0.8;
+    var s = 0.8 + tr() * 0.6;
+    tb.push({ at: [x, 0, z], scale: s, rot: [0, tr() * TAU, 0] });
+    tb.cylinder({ rBottom: 0.45, rTop: 0.3, h: 2.4, seg: 7, at: [0, 1.2, 0], color: hex('#8a5a3c') });
+    tb.sphere({ r: 2.2, seg: 10, rings: 7, at: [0, 3.9, 0], color: hex('#3f9e4a') });
+    for (var k = 0; k < 4; k++) { var oa = k / 4 * TAU + 0.5; tb.sphere({ r: 0.38, seg: 8, rings: 5, at: [Math.sin(oa) * 1.9, 3.6 + (k % 2) * 0.9, Math.cos(oa) * 1.9], color: hex('#ff9a1f') }); }
+    tb.pop();
+    treeSpots.push([x, z, 2.4 * s]);
+  }
+  var trees = tb.build({ name: 'trees' });
+  var hills = canyon ? G.buildHills({ radius: 280, count: 16, seed: 8, style: 'mesas', minH: 18, maxH: 40 })
+                     : G.buildHills({ radius: 300, count: 24, seed: 4 });
+
+  // primitive showcase (each separate so we can see them spin)
+  var prims = [];
+  function prim(name, fn, y) { var b = G.builder(); fn(b); prims.push({ name: name, mesh: b.build({ name: name }), y: y }); }
+  prim('box', function (b) { b.box({ size: [1.6, 1.6, 1.6], color: hex('#ff6b6b') }); }, 0.8);
+  prim('roundBox', function (b) { b.roundBox({ size: [1.9, 1.3, 1.4], r: 0.35, color: hex('#ffb347') }); }, 0.65);
+  prim('sphere', function (b) { b.sphere({ r: 0.95, color: hex('#ffe066') }); }, 0.95);
+  prim('ellipsoid', function (b) { b.ellipsoid({ radii: [1.2, 0.7, 0.8], color: hex('#9be15d') }); }, 0.7);
+  prim('cylinder', function (b) { b.cylinder({ r: 0.75, h: 1.8, seg: 14, color: hex('#4ecdc4') }); }, 0.9);
+  prim('cone', function (b) { b.cone({ r: 0.9, h: 2.0, seg: 12, color: hex('#5c7cfa') }); }, 1.0);
+  prim('capsule', function (b) { b.capsule({ r: 0.6, h: 2.2, color: hex('#b197fc') }); }, 1.1);
+  prim('torus', function (b) { b.torus({ R: 0.85, r: 0.32, rot: [Math.PI / 2, 0, 0], color: hex('#f783ac') }); }, 1.2);
+  prim('wedge', function (b) { b.wedge({ size: [1.8, 1.0, 2.4], at: [0, -0.5, 0], color: hex('#ffa94d') }); }, 0.5);
+  prim('star', function (b) {
+    var sh = []; for (var j = 0; j < 10; j++) { var aa = j / 10 * TAU, rr = j % 2 ? 0.45 : 1.1; sh.push([Math.sin(aa) * rr, Math.cos(aa) * rr]); }
+    b.prism({ shape: sh, h: 0.4, rot: [Math.PI / 2, 0, 0], color: hex('#ffd43b') });
+  }, 1.2);
+  prim('lathe', function (b) { b.lathe({ profile: [[0, -0.9], [0.55, -0.9], [0.55, -0.9], [0.85, -0.3], [0.5, 0.5], [0.65, 0.9], [0.65, 0.9], [0, 0.9]], seg: 14, color: hex('#e8590c') }); }, 0.9);
+  prim('lunchbox', function (b) {
+    b.roundBox({ size: [1.8, 1.2, 1.2], r: 0.18, color: [1, 1, 1], colorFn: function (p) { return Math.floor((p[0] + 2) * 2.2) % 2 ? hex('#ff6b6b') : hex('#fff4e6'); } });
+    b.torus({ R: 0.35, r: 0.08, rot: [Math.PI / 2, 0, 0], at: [0, 0.65, 0], scale: [1, 1, 0.6], color: hex('#495057') });
+  }, 0.6);
+
+  // toy kart: one merged mesh
+  function makeKart(body, accent, fur) {
+    var b = G.builder();
+    b.roundBox({ size: [1.7, 0.45, 2.6], r: 0.2, at: [0, 0.55, 0], color: body });
+    b.roundBox({ size: [1.3, 0.35, 0.9], r: 0.15, at: [0, 0.6, 1.4], rot: [-0.25, 0, 0], color: body });
+    b.wedge({ size: [1.5, 0.35, 0.6], at: [0, 0.75, 1.0], color: accent });
+    b.roundBox({ size: [1.0, 0.7, 0.35], r: 0.14, at: [0, 1.05, -0.55], rot: [-0.2, 0, 0], color: accent });     // seat back
+    b.box({ size: [1.9, 0.12, 0.35], at: [0, 1.15, -1.35], color: accent });                                      // spoiler
+    b.box({ size: [0.12, 0.4, 0.12], at: [0.6, 0.95, -1.3], color: hex('#343a40') });
+    b.box({ size: [0.12, 0.4, 0.12], at: [-0.6, 0.95, -1.3], color: hex('#343a40') });
+    [[0.95, 0.85], [-0.95, 0.85], [0.95, -0.85], [-0.95, -0.85]].forEach(function (w) {
+      var r = w[1] < 0 ? 0.46 : 0.38;
+      b.cylinder({ r: r, h: 0.42, seg: 12, at: [w[0], r, w[1]], rot: [0, 0, Math.PI / 2], color: hex('#2f3138') });
+      b.cylinder({ r: r * 0.5, h: 0.46, seg: 10, at: [w[0], r, w[1]], rot: [0, 0, Math.PI / 2], color: hex('#ffd43b') });
+    });
+    b.torus({ R: 0.22, r: 0.05, seg: 12, tube: 6, at: [0, 1.15, 0.55], rot: [-1.0, 0, 0], color: hex('#343a40') });  // steering wheel
+    // driver: a round capybara-ish blob with goggles
+    b.capsule({ r: 0.42, h: 1.0, at: [0, 1.15, -0.15], color: hex('#3b6fd8') });
+    b.ellipsoid({ radii: [0.5, 0.42, 0.55], at: [0, 1.85, 0.0], color: fur });
+    b.ellipsoid({ radii: [0.3, 0.24, 0.3], at: [0, 1.78, 0.4], color: fur });
+    b.sphere({ r: 0.08, at: [0, 1.85, 0.69], color: hex('#3a2418') });
+    b.sphere({ r: 0.11, seg: 8, rings: 5, at: [0.3, 2.22, -0.05], color: fur });
+    b.sphere({ r: 0.11, seg: 8, rings: 5, at: [-0.3, 2.22, -0.05], color: fur });
+    b.torus({ R: 0.13, r: 0.045, seg: 12, tube: 6, at: [0.18, 2.0, 0.42], rot: [Math.PI / 2, 0, 0], color: hex('#c9a227') });
+    b.torus({ R: 0.13, r: 0.045, seg: 12, tube: 6, at: [-0.18, 2.0, 0.42], rot: [Math.PI / 2, 0, 0], color: hex('#c9a227') });
+    b.disc({ r: 0.12, at: [0.18, 2.0, 0.43], rot: [Math.PI / 2, 0, 0], color: hex('#bfe6ff'), outline: false });
+    b.disc({ r: 0.12, at: [-0.18, 2.0, 0.43], rot: [Math.PI / 2, 0, 0], color: hex('#bfe6ff'), outline: false });
+    b.torus({ R: 0.36, r: 0.09, seg: 14, tube: 6, at: [0, 1.5, 0.02], color: hex('#e03131'), scale: [1, 0.8, 1] });  // scarf
+    return b.build({ name: 'kart' });
+  }
+  var karts = [
+    makeKart(hex('#ff5a4e'), hex('#ffd43b'), hex('#b07a4f')),
+    makeKart(hex('#4dabf7'), hex('#ffffff'), hex('#d9a066')),
+    makeKart(hex('#69db7c'), hex('#ff922b'), hex('#a0704a'))
+  ];
+
+  // ---------- particles (demo-side pool, rendered through G.sprite) ----------
+  var parts = [];
+  function emit(p) { parts.push(p); }
+  var pr = G.rng(77);
+
+  var cams = [G.camera({ fov: 0.95 }), G.camera({ fov: 1.05 })];
+  var M = G.m4.create(), frames = 0, start = performance.now(), last = start, fpsAcc = 0, fpsN = 0, fps = 0;
+  var hud = document.getElementById('hud');
+
+  function pathPoint(u) { // u in laps -> position + heading on the loop
+    var f = ((u % 1) + 1) % 1 * path.length, i0 = Math.floor(f), i1 = (i0 + 1) % path.length, k = f - i0;
+    var a = path[i0], b = path[i1];
+    return { x: a[0] + (b[0] - a[0]) * k, z: a[2] + (b[2] - a[2]) * k, h: Math.atan2(b[0] - a[0], b[2] - a[2]) };
+  }
+
+  function frame(now) {
+    var dt = Math.min(0.05, (now - last) / 1000); last = now;
+    var time = t0 + (now - start) / 1000;
+    fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0; }
+
+    G.beginFrame(time);
+    G.draw(ground, null, { tex: grassTex, outline: false });
+    G.draw(road, null, { tex: roadTex, offset: 1 });
+    G.draw(curbs, null);
+    G.draw(trees, null);
+    G.draw(hills, null, { fog: 0.3 });
+    for (var i = 0; i < treeSpots.length; i++) G.shadow(treeSpots[i][0], 0, treeSpots[i][1], treeSpots[i][2] * 1.1, 0.3);
+
+    // primitive ring around the centre
+    for (i = 0; i < prims.length; i++) {
+      var a = i / prims.length * TAU, R = 12.5;
+      var p = prims[i], px = Math.sin(a) * R, pz = Math.cos(a) * R * 0.85;
+      G.m4.fromTRS(M, [px, p.y, pz], [0, (q.get('still') ? 0.5 : time * 0.6) + i, 0], 1);
+      G.draw(p.mesh, M);
+      G.shadow(px, 0, pz, 1.3, 0.35);
+    }
+    // hero kart in the centre, a bit squashed-and-stretched, flashing now and then
+    var bob = Math.sin(time * 6) * 0.04;
+    G.m4.fromTRS(M, [0, bob, 0], [0, time * 0.4, 0], [1 + bob, 1 - bob, 1 + bob]);
+    G.draw(karts[0], M, { flash: (time % 4 > 3.85) ? 0.6 : 0 });   // a short hit-flash every 4 s
+    G.shadow(0, 0, 0, 1.9, 0.4);
+    // dizzy stars orbiting the hero's head
+    for (i = 0; i < 4; i++) {
+      var sa = time * 3 + i / 4 * TAU;
+      G.sprite({ x: Math.sin(sa) * 0.9, y: 2.75 + Math.sin(sa * 2) * 0.1, z: Math.cos(sa) * 0.9, size: 0.5, tex: 'star', color: [1, 0.85, 0.2], rot: sa });
+    }
+    G.text('HONK!', 0, 4.0 + Math.sin(time * 5) * 0.15, 0, 1.1, { color: '#ffd23f' });
+
+    // two karts driving around the road
+    for (var kk = 1; kk <= 2; kk++) {
+      var pp = pathPoint(time * 0.045 * (kk === 1 ? 1 : 0.93) + kk * 0.37);
+      var side = kk === 1 ? -3 : 3, sx = Math.cos(pp.h) * side, sz = -Math.sin(pp.h) * side;
+      var kx = pp.x + sx, kz = pp.z + sz;
+      G.m4.fromYaw(M, [kx, 0, kz], pp.h);
+      G.draw(karts[kk], M);
+      G.shadow(kx, 0, kz, 1.9, 0.4);
+      if (pr() < 0.5) emit({ x: kx - Math.sin(pp.h) * 1.6, y: 0.5, z: kz - Math.cos(pp.h) * 1.6, vx: (pr() - 0.5), vy: 1 + pr(), vz: (pr() - 0.5), life: 0, max: 0.9, tex: 'puff', size: 0.8, col: [1, 1, 1], blend: 'normal' });
+      if (pr() < 0.4) emit({ x: kx, y: 0.3, z: kz, vx: (pr() - 0.5) * 6, vy: 2 + pr() * 2, vz: (pr() - 0.5) * 6, life: 0, max: 0.5, tex: 'spark', size: 0.6, col: [1, 0.7, 0.2], blend: 'add' });
+      if (kk === 1) G.text('Wheee!', kx, 3.3, kz, 0.8, { color: '#ffffff' });
+      if (kk === 2) cams.chase = { x: kx, z: kz, h: pp.h };
+    }
+    // purple berry splat on the ground, bubble, ring
+    G.sprite({ x: -5, y: 0.05, z: 4, size: 2.6, tex: 'splat', color: [0.55, 0.2, 0.75], alpha: 0.9, ground: true, rot: 0.6 });
+    G.sprite({ x: 5, y: 0.05, z: 4, size: 3, tex: 'ring', color: [1, 0.9, 0.3], alpha: 0.8, ground: true, rot: time });
+    G.sprite({ x: 4, y: 1.3, z: -4, size: 2.6, tex: 'bubble', color: [0.85, 0.95, 1], alpha: 0.9 });
+    G.sprite({ x: -4, y: 1.4, z: -4, size: 1.6, tex: 'heart', color: [1, 0.45, 0.6] });
+    // particles
+    for (i = parts.length - 1; i >= 0; i--) {
+      var q2 = parts[i]; q2.life += dt;
+      if (q2.life > q2.max) { parts.splice(i, 1); continue; }
+      q2.x += q2.vx * dt; q2.y += q2.vy * dt; q2.z += q2.vz * dt;
+      var k2 = q2.life / q2.max;
+      G.sprite({ x: q2.x, y: q2.y, z: q2.z, size: q2.size * (1 + k2), tex: q2.tex, color: q2.col, alpha: 1 - k2, blend: q2.blend, rot: q2.life * 2 });
+    }
+
+    // cameras
+    var ca = time * 0.15 + 0.6;
+    var camq = (q.get('cam') || '').split(',').map(Number);
+    if (camq.length === 6) cams[0].lookAt(camq.slice(0, 3), camq.slice(3));   // ?cam=ex,ey,ez,tx,ty,tz
+    else if (q.get('cam') === 'close') cams[0].lookAt([Math.sin(ca) * 5.5, 3.2, Math.cos(ca) * 5.5], [0, 1.2, 0]);
+    else cams[0].lookAt([Math.sin(ca) * 24, 9.5, Math.cos(ca) * 24], [0, 1.2, 0]);
+    if (split) {
+      var c = cams.chase || { x: 0, z: 0, h: 0 };
+      cams[1].lookAt([c.x - Math.sin(c.h) * 7.5, 3.6, c.z - Math.cos(c.h) * 7.5], [c.x + Math.sin(c.h) * 3, 1.3, c.z + Math.cos(c.h) * 3]);
+      G.render(cams[0], { x: 0, y: 0, w: 0.5, h: 1 }, 0);
+      G.render(cams[1], { x: 0.5, y: 0, w: 0.5, h: 1 }, 1);
+    } else {
+      G.render(cams[0]);
+    }
+    G.endFrame();
+    frames++;
+    hud.textContent = 'frame ' + frames + ' | ' + (split ? 'split | ' : '') + G.width + 'x' + G.height + ' | draws ' + G.stats.drawCalls + ' | tris ' + G.stats.triangles + ' | sprites ' + G.stats.sprites + ' | ' + fps.toFixed(0) + ' fps';
+    if (frames === 30) {
+      var dbg = G.gl.getExtension('WEBGL_debug_renderer_info');
+      document.getElementById('sr-selftest').textContent = JSON.stringify({
+        ok: G.glError() === 0, frames: frames, split: split, drawCalls: G.stats.drawCalls, triangles: G.stats.triangles,
+        sprites: G.stats.sprites, size: [G.width, G.height], renderer: dbg ? G.gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'n/a'
+      });
+    }
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

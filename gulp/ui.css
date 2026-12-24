@@ -1,0 +1,48 @@
+/* GULP! ui.css: clay buttons over the table, and the friends screen. OWNER: screens lane.
+ * One look with Snack Fort: dark ink line, flat clay colour, light top edge, thick bottom lip, soft shadow.
+ * Sizes follow layout.js (big = short side 700 and up, side = phone on its side). Nothing is ever under 44 px. */
+.gu-ui {
+  --ink: #4b2b1c; --cream: #fff3dc; --s: 44px; --e: 10px;
+  --pt: env(safe-area-inset-top, 0px); --pr: env(safe-area-inset-right, 0px); --pb: env(safe-area-inset-bottom, 0px); --pl: env(safe-area-inset-left, 0px);
+  position: absolute; inset: 0; overflow: hidden; pointer-events: none; color: var(--ink); font: 900 15px/1 ui-rounded, "Trebuchet MS", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+}
+.gu-ui *, .gu-ui *::before, .gu-ui *::after { box-sizing: border-box; }
+.gu-btn {
+  --c: var(--cream); --lip: 4px; -webkit-appearance: none; appearance: none; position: absolute; width: var(--s); height: var(--s); margin: 0; padding: 0; display: grid; place-items: center;
+  border: 3px solid var(--ink); border-radius: 34%; background: linear-gradient(rgba(255,255,255,.4), rgba(255,255,255,0) 55%) var(--c); color: inherit; font: inherit; cursor: pointer; pointer-events: auto; touch-action: none; -webkit-tap-highlight-color: transparent;
+  box-shadow: inset 0 2px 0 rgba(255,255,255,.75), inset 0 calc(var(--lip) * -1) 0 rgba(90,40,10,.17), 0 var(--lip) 0 var(--ink), 0 9px 14px rgba(50,25,10,.26); outline: 0 solid transparent;
+  transition: transform .16s cubic-bezier(.3,1.9,.5,1), box-shadow .13s, background-color .15s;
+}
+.gu-btn::after { content: ''; position: absolute; inset: -8px; border-radius: 40%; }            /* a finger may miss by a little */
+.gu-btn svg, .gu-btn canvas { display: block; width: 76%; height: 76%; overflow: visible; pointer-events: none; }
+.gu-btn.gu-down { transform: translateY(var(--lip)) scale(.93, .9); box-shadow: inset 0 2px 0 rgba(255,255,255,.5), inset 0 -2px 0 rgba(90,40,10,.17), 0 0 0 var(--ink), 0 3px 6px rgba(50,25,10,.3); }
+.gu-btn:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+@media (hover: hover) { .gu-btn:hover { filter: brightness(1.05); } }
+
+/* ui.js puts these four where layout.js wants them (L.btn), so no button ever lies on the jelly */
+.gu-sound { --c: #bfeccb; z-index: 3; }
+.gu-sound.gu-off { --c: #e6dccd; }
+.gu-pals { --c: #ffd0e0; --lip: 5px; }
+.gu-pals canvas { width: 100%; height: 100%; }
+.gu-pals.gu-bump { animation: gu-bump .7s cubic-bezier(.3,1.5,.5,1); }
+.gu-again { border-radius: 50%; --c: #ffd25e; --lip: 5px; z-index: 1; visibility: hidden; opacity: 0; transform: scale(.2) rotate(-160deg); transition: transform .2s ease-in, opacity .2s, visibility 0s .2s; }
+.gu-again.gu-show { visibility: visible; opacity: 1; transform: none; transition: transform .45s cubic-bezier(.3,1.7,.5,1), opacity .12s; }
+.gu-again.gu-show.gu-down { transform: translateY(5px) scale(.93, .9); transition-duration: .1s; }
+.gu-again.gu-show svg { animation: gu-nudge 2.6s ease-in-out .7s infinite; }
+@media (min-width: 700px) and (min-height: 700px) { .gu-ui { --e: 14px; } }
+@media (orientation: landscape) and (max-height: 479px) { .gu-pals, .gu-again { --lip: 4px; } }
+@keyframes gu-bump { 0% { transform: none; } 18% { transform: scale(1.22, .78); } 42% { transform: translateY(-12px) scale(.88, 1.16); } 66% { transform: scale(1.1, .92); } 100% { transform: none; } }
+@keyframes gu-nudge { 0%, 62%, 100% { transform: rotate(0); } 74% { transform: rotate(-38deg); } 90% { transform: rotate(14deg); } }
+
+/* ---------------------------------------------------------------- the friends screen: a sweet shop window over the table */
+.gu-friends { position: absolute; inset: 0; z-index: 2; pointer-events: auto; touch-action: none; visibility: hidden; background: #ffd9b8; -webkit-clip-path: circle(0 at var(--cx, 90%) var(--cy, 90%)); clip-path: circle(0 at var(--cx, 90%) var(--cy, 90%)); transition: clip-path .26s cubic-bezier(.5,0,.8,.4), -webkit-clip-path .26s cubic-bezier(.5,0,.8,.4), visibility 0s .26s; }
+.gu-friends.gu-show { visibility: visible; -webkit-clip-path: circle(150vmax at var(--cx, 90%) var(--cy, 90%)); clip-path: circle(150vmax at var(--cx, 90%) var(--cy, 90%)); transition: clip-path .55s cubic-bezier(.3,.1,.4,1), -webkit-clip-path .55s cubic-bezier(.3,.1,.4,1); }
+.gu-friends > canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+.gu-friends .gu-close { left: calc(var(--e) + var(--pl)); top: calc(var(--e) + var(--pt)); --c: #f47f66; }
+.gu-say { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); clip-path: inset(50%); }
+.gu-probe { position: absolute; visibility: hidden; pointer-events: none; width: 0; height: 0; padding: var(--pt) var(--pr) var(--pb) var(--pl); box-sizing: content-box !important; }
+@media (prefers-reduced-motion: reduce) {
+  .gu-again.gu-show svg, .gu-pals.gu-bump { animation: none; }
+  .gu-friends, .gu-friends.gu-show { transition: opacity .2s, visibility 0s; -webkit-clip-path: none; clip-path: none; }
+  .gu-friends { opacity: 0; } .gu-friends.gu-show { opacity: 1; }
+}

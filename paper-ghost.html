@@ -1,0 +1,447 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#fdf6e3">
+<title>Doodle's Paper House — Capycorn Arcade</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; color: #2b2540;
+    font-family: "Comic Sans MS", "Chalkboard SE", "Marker Felt", ui-rounded, system-ui, sans-serif;
+    background:
+      linear-gradient(#0000 31px, #9cc7ea66 32px) 0 0 / 100% 32px,
+      linear-gradient(90deg, #0000 55px, #f08a8a88 56px, #0000 58px),
+      #fdf6e3;
+  }
+  .ui { max-width: 1120px; margin: 0 auto; padding: 12px 16px 4px; }
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .back {
+    padding: 9px 14px; color: #2d193f; font-weight: 900; font-size: 13px; text-decoration: none;
+    background: #8ef1ff; border: 2.5px solid #2b2540; border-radius: 99px; box-shadow: 3px 3px 0 #2b2540;
+  }
+  h1 { margin: 0; font-size: clamp(22px, 5vw, 34px); letter-spacing: -.5px; }
+  h1 small { display: block; font-size: .42em; letter-spacing: 2px; text-transform: uppercase; color: #c2410c; }
+  .bar { display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; margin: 14px 0 6px; }
+  button {
+    font: inherit; font-weight: 900; font-size: 15px; cursor: pointer; color: #2b2540;
+    padding: 10px 16px; background: #fff; border: 2.5px solid #2b2540; border-radius: 14px; box-shadow: 3px 3px 0 #2b2540;
+  }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #2b2540; }
+  button.print { background: #ffd447; font-size: 19px; padding: 12px 22px; }
+  .day { min-width: 250px; text-align: center; font-weight: 900; }
+  .day b { display: block; font-size: 20px; }
+  .need { text-align: center; font-size: 14px; margin: 6px 0 2px; }
+  .need span { display: inline-block; margin: 3px 5px; padding: 3px 10px; background: #fff; border: 2px dashed #2b2540; border-radius: 99px; }
+  .sheets { display: flex; flex-wrap: wrap; justify-content: center; gap: 22px; padding: 14px 16px 40px; }
+  .sheet { background: #fff; width: min(100%, 540px); padding: 8px; border: 1px solid #0002; box-shadow: 0 10px 26px #2b254033; transform: rotate(-.6deg); }
+  .sheet + .sheet { transform: rotate(.7deg); }
+  .sheet svg { display: block; width: 100%; height: auto; }
+
+  @page { margin: 9mm; }
+  @media print {
+    body { background: #fff; }
+    .ui { display: none; }
+    .sheets { display: block; padding: 0; }
+    .sheet { width: 100%; padding: 0; border: 0; box-shadow: none; transform: none !important; break-after: page; break-inside: avoid; }
+    .sheet:last-child { break-after: auto; }
+    .sheet svg { width: 100%; height: 255mm; }
+  }
+</style>
+</head>
+<body>
+<div class="ui">
+  <div class="top">
+    <a class="back" href="index.html">◀ Arcade</a>
+    <h1><small>Print · colour · cut · stick · play</small>Doodle's Paper House 👻</h1>
+    <span></span>
+  </div>
+  <div class="bar">
+    <button id="prev" aria-label="Day before">◀</button>
+    <div class="day"><span id="dayDate"></span><b id="dayTitle"></b></div>
+    <button id="next" aria-label="Day after">▶</button>
+    <button id="today">Today</button>
+    <button class="print" id="print">🖨️ Print it!</button>
+  </div>
+  <p class="need">A new adventure every day! You need:
+    <span>🖍️ crayons</span><span>✂️ scissors</span><span>🧴 glue</span><span>🪙 a coin</span></p>
+</div>
+<div class="sheets">
+  <div class="sheet" id="sheet1"></div>
+  <div class="sheet" id="sheet2"></div>
+</div>
+
+<script>
+'use strict';
+/* ---------- seeded random + hand-drawn line helpers ---------- */
+let seed = 1;
+function rnd() {
+  seed = (seed + 0x6D2B79F5) | 0;
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+const pick = (a) => a[Math.floor(rnd() * a.length)];
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [a[i], a[k]] = [a[k], a[i]]; } return a; }
+const f = (n) => n.toFixed(1);
+const jit = (a = 1.3) => (rnd() - .5) * 2 * a;
+
+function wob(pts, close) {
+  let d = '';
+  const n = pts.length, m = close ? n : n - 1;
+  for (let i = 0; i < m; i++) {
+    const a = pts[i], b = pts[(i + 1) % n];
+    const k = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[1] - a[1]) / 42));
+    if (i === 0) d += `M${f(a[0] + jit())},${f(a[1] + jit())}`;
+    for (let s = 1; s <= k; s++) {
+      const t = s / k;
+      d += `L${f(a[0] + (b[0] - a[0]) * t + jit())},${f(a[1] + (b[1] - a[1]) * t + jit())}`;
+    }
+  }
+  return d + (close ? 'Z' : '');
+}
+const line = (x1, y1, x2, y2, at = '') => `<path d="${wob([[x1, y1], [x2, y2]])}" fill="none" ${at}/>`;
+const poly = (pts, at = '') => `<path d="${wob(pts, true)}" ${at}/>`;
+const box = (x, y, w, h, at = '') => poly([[x, y], [x + w, y], [x + w, y + h], [x, y + h]], at);
+const at = (x, y, s, inner, extra = '') => `<g transform="translate(${f(x)} ${f(y)}) scale(${s})" ${extra}>${inner}</g>`;
+const FONT = `font-family="'Comic Sans MS','Chalkboard SE','Marker Felt',cursive,sans-serif"`;
+const txt = (x, y, s, size, extra = '') => `<text x="${x}" y="${y}" font-size="${size}" ${FONT} ${extra.includes('fill=') ? '' : 'fill="#111"'} stroke="none" ${extra}>${s}</text>`;
+const hollow = (x, y, s, size, extra = '') => `<text x="${x}" y="${y}" font-size="${size}" ${FONT} font-weight="900" fill="#fff" stroke="#111" stroke-width="${size > 24 ? 1.8 : 1.3}" ${extra}>${s}</text>`;
+function wrap(s, n) {
+  const out = []; let cur = '';
+  for (const w of s.split(' ')) {
+    if ((cur + ' ' + w).trim().length > n) { out.push(cur); cur = w; } else cur = (cur + ' ' + w).trim();
+  }
+  if (cur) out.push(cur);
+  return out;
+}
+function starPts(R, r) {
+  let p = '';
+  for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, q = i % 2 ? r : R; p += `${f(Math.cos(a) * q)},${f(Math.sin(a) * q)} `; }
+  return p;
+}
+const star = (R = 14) => `<polygon points="${starPts(R, R * .45)}"/>`;
+const DOT = 'fill="#111"';
+
+/* ---------- doodles (all drawn around 0,0, white inside so they can be coloured) ---------- */
+const ITEMS = [
+  { one: 'sock', many: 'socks', d: `<path d="M-7,-15 H5 V2 L13,8 A6,6 0 0 1 7,17 L-7,9Z M-7,-9 H5"/>` },
+  { one: 'cookie', many: 'cookies', d: `<circle r="13"/><circle cx="-5" cy="-4" r="2"/><circle cx="5" cy="-3" r="2"/><circle cx="-2" cy="6" r="2"/><circle cx="6" cy="6" r="1.6"/>` },
+  { one: 'key', many: 'keys', d: `<circle cx="-9" r="6.5"/><path d="M-2.5,0 H15 M9,0 V7 M14,0 V6" fill="none"/>` },
+  { one: 'star', many: 'stars', d: star(15) },
+  { one: 'button', many: 'buttons', d: `<circle r="13"/><circle r="8.5"/><circle cx="-3" cy="-3" r="1.3"/><circle cx="3" cy="-3" r="1.3"/><circle cx="-3" cy="3" r="1.3"/><circle cx="3" cy="3" r="1.3"/>` },
+  { one: 'acorn', many: 'acorns', d: `<path d="M-9,-4 Q-9,12 0,16 Q9,12 9,-4Z"/><path d="M-11,-4 A11,9 0 0 1 11,-4Z M0,-13 V-17"/>` },
+  { one: 'heart', many: 'hearts', d: `<path d="M0,13 C-24,-4 -10,-20 0,-7 C10,-20 24,-4 0,13Z"/>` },
+  { one: 'moon', many: 'moons', d: `<path d="M6,-15 A16,16 0 1 0 6,15 A12,12 0 1 1 6,-15Z"/>` },
+];
+const STICKERS = [
+  { n: 'cake', d: `<path d="M-18,18 V-2 H18 V18Z"/><path d="M-18,6 q6,6 12,0 t12,0 t12,0 M0,-2 V-11" fill="none"/><path d="M0,-11 q-4,-5 0,-10 q4,5 0,10z"/>` },
+  { n: 'cat', d: `<path d="M-16,-6 L-14,-20 L-4,-12 H4 L14,-20 L16,-6 A16,15 0 1 1 -16,-6Z"/><circle cx="-6" cy="0" r="2" ${DOT}/><circle cx="6" cy="0" r="2" ${DOT}/><path d="M-3,6 q3,3 6,0 M-24,3 h8 M16,3 h8" fill="none"/>` },
+  { n: 'teapot', d: `<path d="M-12,-6 H12 Q20,6 12,16 H-12 Q-20,6 -12,-6Z"/><path d="M15,2 q9,-2 9,-13 M-15,0 q-9,0 -9,7 q0,6 8,6 M-5,-6 q5,-9 10,0" fill="none"/>` },
+  { n: 'rocket', d: `<path d="M-8,4 L-17,17 L-8,12Z M8,4 L17,17 L8,12Z M-4,12 L0,23 L4,12Z"/><path d="M0,-23 Q13,-8 8,12 H-8 Q-13,-8 0,-23Z"/><circle cy="-5" r="4"/>` },
+  { n: 'crown', d: `<path d="M-18,13 L-21,-10 L-9,2 L0,-15 L9,2 L21,-10 L18,13Z"/><path d="M-18,6 H18" fill="none"/>` },
+  { n: 'flower', d: [0, 1, 2, 3, 4].map(i => `<circle cx="${f(Math.cos(i * 1.257 - 1.57) * 11)}" cy="${f(Math.sin(i * 1.257 - 1.57) * 11)}" r="8"/>`).join('') + `<circle r="6.5"/>` },
+  { n: 'fish', d: `<path d="M12,0 L23,-10 V10Z"/><path d="M-19,0 Q-4,-17 12,0 Q-4,17 -19,0Z"/><circle cx="-10" cy="-2" r="1.8" ${DOT}/>` },
+  { n: 'umbrella', d: `<path d="M-21,0 A21,19 0 0 1 21,0 q-5.2,-6 -10.5,0 q-5.2,-6 -10.5,0 q-5.2,-6 -10.5,0 q-5.2,-6 -10.5,0Z"/><path d="M0,0 V16 q0,6 -7,4" fill="none"/>` },
+  { n: 'balloon', d: `<ellipse cy="-7" rx="13" ry="16"/><path d="M0,9 l-3,4 h6z"/><path d="M0,13 q7,5 0,11" fill="none"/>` },
+  { n: 'candle', d: `<path d="M-6,21 V-4 H6 V21Z"/><path d="M0,-4 V-9" fill="none"/><path d="M0,-9 q-6,-7 0,-14 q6,7 0,14z"/>` },
+  { n: 'book', d: `<path d="M-21,-12 Q-10,-18 0,-12 Q10,-18 21,-12 V14 Q10,8 0,14 Q-10,8 -21,14Z"/><path d="M0,-12 V14" fill="none"/>` },
+  { n: 'mushroom', d: `<path d="M-7,2 V16 q7,5 14,0 V2Z"/><path d="M-21,2 A21,19 0 0 1 21,2Z"/><circle cx="-8" cy="-7" r="3"/><circle cx="7" cy="-9" r="4"/>` },
+];
+const fuzz = `<polygon points="${Array.from({ length: 18 }, (_, i) => { const a = i * Math.PI / 9, r = i % 2 ? 9 : 12.5; return f(Math.cos(a) * r) + ',' + f(Math.sin(a) * r); }).join(' ')}"/>`;
+const eyes = `<circle cx="-4" cy="-1" r="1.9" ${DOT}/><circle cx="4" cy="-1" r="1.9" ${DOT}/><path d="M-3,5 q3,2 6,0" fill="none"/>`;
+const CRITTERS = [
+  { one: 'dust bunny', many: 'dust bunnies', d: `<ellipse cx="-5" cy="-14" rx="3.5" ry="8"/><ellipse cx="5" cy="-14" rx="3.5" ry="8"/>${fuzz}${eyes}` },
+  { one: 'scribble spider', many: 'scribble spiders', d: `<path d="M-9,-4 l-9,-7 M-10,1 h-10 M-9,6 l-9,7 M9,-4 l9,-7 M10,1 h10 M9,6 l9,7" fill="none"/><circle r="10.5"/>${eyes}` },
+  { one: 'ink blob', many: 'ink blobs', d: `<path d="M-12,2 Q-13,-12 0,-12 Q13,-12 12,2 Q12,8 8,8 Q7,15 4,8 H-3 Q-5,13 -7,8 Q-12,8 -12,2Z"/>${eyes}` },
+  { one: 'paper bat', many: 'paper bats', d: `<path d="M-8,-2 L-23,-10 L-19,0 L-22,8 L-8,5Z M8,-2 L23,-10 L19,0 L22,8 L8,5Z M-7,-8 L-5,-15 L-1,-10 M7,-8 L5,-15 L1,-10"/><circle r="9.5"/>${eyes}` },
+];
+
+/* the ghosts */
+const GHOST_BODY = 'M-30,38 V-8 A30,32 0 0 1 30,-8 V38 Q22.500,27 15,38 Q7.500,27 0,38 Q-7.500,27 -15,38 Q-22.500,27 -30,38Z';
+const FACES = {
+  happy: `<ellipse cx="-10" cy="-8" rx="4" ry="6" ${DOT}/><ellipse cx="10" cy="-8" rx="4" ry="6" ${DOT}/><path d="M-9,6 Q0,15 9,6" fill="none"/>`,
+  wow: `<circle cx="-10" cy="-9" r="6"/><circle cx="10" cy="-9" r="6"/><circle cx="-10" cy="-8" r="2.4" ${DOT}/><circle cx="10" cy="-8" r="2.4" ${DOT}/><ellipse cy="9" rx="4" ry="5"/>`,
+  boo: `<path d="M-16,-14 l10,4 M16,-14 l-10,4" fill="none"/><ellipse cx="-10" cy="-5" rx="4" ry="5" ${DOT}/><ellipse cx="10" cy="-5" rx="4" ry="5" ${DOT}/><ellipse cy="11" rx="8" ry="9"/>`,
+  sleepy: `<path d="M-15,-7 q5,5 10,0 M5,-7 q5,5 10,0 M-5,8 q5,4 10,0" fill="none"/>`,
+};
+const ghost = (face, extra = '') =>
+  `<path d="M-29,6 q-12,2 -12,-9 M29,6 q12,2 12,-9" fill="none"/><path d="${GHOST_BODY}"/>` +
+  `<circle cx="-18" cy="4" r="4"/><circle cx="18" cy="4" r="4"/>${FACES[face]}${extra}`;
+const BOW = `<path d="M0,-38 L-13,-46 V-30Z M0,-38 L13,-46 V-30Z"/><circle cy="-38" r="3.5"/>`;
+
+/* ---------- furniture (x = left edge, F = floor line) ---------- */
+const bed = (x, F) => box(x, F - 55, 9, 55) + box(x + 9, F - 30, 92, 18) + `<ellipse cx="${x + 26}" cy="${F - 35}" rx="13" ry="6"/>` + line(x + 50, F - 30, x + 50, F - 12) + line(x + 98, F - 12, x + 98, F);
+const windowPane = (x, y, w, h) => box(x, y, w, h) + line(x + w / 2, y, x + w / 2, y + h) + line(x, y + h / 2, x + w, y + h / 2) + line(x - 6, y + h + 3, x + w + 6, y + h + 3);
+const tub = (x, F) => `<path d="M${x},${F - 42} h112 q0,34 -20,34 h-72 q-20,0 -20,-34Z"/><path d="M${x + 22},${F - 8} v8 M${x + 90},${F - 8} v8" fill="none"/>` +
+  `<circle cx="${x + 30}" cy="${F - 50}" r="8"/><circle cx="${x + 45}" cy="${F - 56}" r="6"/><circle cx="${x + 20}" cy="${F - 60}" r="4"/>` +
+  `<path d="M${x + 70},${F - 43} q0,-12 12,-10 q-2,-10 8,-10 q9,0 8,9 l8,2 l-8,3 q-2,6 -8,6Z"/><circle cx="${x + 91}" cy="${F - 56}" r="1.3" ${DOT}/>`;
+const mirror = (cx, cy) => `<ellipse cx="${cx}" cy="${cy}" rx="24" ry="30"/><ellipse cx="${cx}" cy="${cy}" rx="18" ry="24"/>`;
+const fridge = (x, F) => box(x, F - 108, 40, 108) + line(x, F - 70, x + 40, F - 70) + line(x + 32, F - 95, x + 32, F - 80) + line(x + 32, F - 60, x + 32, F - 35);
+const counter = (x, F, w) => box(x, F - 44, w, 44) + line(x + w / 2, F - 44, x + w / 2, F) + `<circle cx="${x + w / 2 - 7}" cy="${F - 22}" r="2"/><circle cx="${x + w / 2 + 7}" cy="${F - 22}" r="2"/>` +
+  `<path d="M${x + 12},${F - 44} v-14 h30 v14 M${x + 8},${F - 58} h38 M${x + 27},${F - 58} v-5" fill="none"/>`;
+const shelf = (x, y, w) => line(x, y, x + w, y) + line(x + 8, y, x + 8, y + 10) + line(x + w - 8, y, x + w - 8, y + 10);
+const clock = (cx, cy) => `<circle cx="${cx}" cy="${cy}" r="17"/><path d="M${cx},${cy} v-11 M${cx},${cy} h8" fill="none"/>`;
+const sofa = (x, F) => `<rect x="${x + 6}" y="${F - 58}" width="118" height="34" rx="12"/><rect x="${x}" y="${F - 38}" width="18" height="30" rx="7"/><rect x="${x + 112}" y="${F - 38}" width="18" height="30" rx="7"/>` +
+  box(x + 16, F - 30, 98, 22) + line(x + 20, F - 8, x + 20, F) + line(x + 110, F - 8, x + 110, F);
+const fireplace = (x, F) => box(x, F - 92, 76, 92) + box(x - 6, F - 100, 88, 10) + `<path d="M${x + 14},${F} v-42 a24,24 0 0 1 48,0 v42"/>` +
+  `<path d="M${x + 26},${F} q-8,-16 4,-26 q0,10 8,12 q0,-12 8,-18 q10,16 2,32Z"/>`;
+const frame = (x, y, w, h) => box(x, y, w, h) + box(x + 6, y + 6, w - 12, h - 12);
+const plant = (x, F) => `<path d="M${x + 12},${F - 22} q-18,-18 -8,-36 q10,12 8,36 q-2,-28 12,-42 q8,20 -12,42 q10,-20 26,-18 q-4,16 -26,18"/>` + poly([[x, F - 22], [x + 26, F - 22], [x + 21, F], [x + 5, F]]);
+const barrel = (x, F) => `<path d="M${x + 6},${F - 52} h36 q10,26 0,52 h-36 q-10,-26 0,-52Z"/><path d="M${x + 1},${F - 36} h46 M${x + 1},${F - 16} h46" fill="none"/>`;
+const crate = (x, F, s) => box(x, F - s, s, s) + line(x, F - s, x + s, F) + line(x + s, F - s, x, F);
+const trunk = (x, F) => `<path d="M${x},${F - 22} q0,-16 16,-16 h38 q16,0 16,16Z"/>` + box(x, F - 22, 70, 22) + `<rect x="${x + 30}" y="${F - 27}" width="10" height="11" rx="2"/>`;
+const chest = (cx, F) => trunk(cx - 35, F) + at(cx - 22, F - 50, .5, star(14)) + at(cx + 4, F - 58, .7, star(14)) + at(cx + 26, F - 48, .45, star(14));
+const cobweb = (x, y, sx) => `<path d="M${x},${y} l${sx * 44},4 M${x},${y} l${sx * 34},28 M${x},${y} l${sx * 6},42 M${x + sx * 20},${y + 2} q${sx * 2},10 ${sx * -4},14 q${sx * -6},6 ${sx * -13},4 M${x + sx * 36},${y + 3} q${sx * 2},16 ${sx * -10},23 q${sx * -10},9 ${sx * -22},7" fill="none" stroke-width="1.4"/>`;
+
+/* ---------- board geometry ---------- */
+const TRAIL = [
+  [250, 290], [330, 290], [410, 290], [490, 290],                       // attic
+  [600, 455], [520, 455], [440, 455], [330, 455], [250, 455], [170, 455], // bathroom -> bedroom
+  [150, 645], [230, 645], [310, 645], [430, 645], [510, 645], [590, 645], // kitchen -> living room
+  [600, 820], [520, 820], [440, 820], [360, 820], [280, 820], [200, 820], // cellar
+];
+const BED = [170, 312], CHEST = [125, 838];
+const HIDE = [[60, 250], [700, 265], [545, 262], [240, 372], [520, 375], [650, 438], [220, 560], [470, 568], [540, 600],
+  [360, 735], [480, 775], [45, 692], [718, 692], [40, 800], [722, 810]];
+const SPOTS = [
+  { r: 'attic', p: [290, 240] }, { r: 'attic', p: [470, 240] }, { r: 'bedroom', p: [300, 385] }, { r: 'bathroom', p: [600, 385] },
+  { r: 'kitchen', p: [320, 580] }, { r: 'living room', p: [612, 572] }, { r: 'cellar', p: [215, 765] }, { r: 'cellar', p: [610, 765] },
+];
+const ROOMS = ['attic', 'bedroom', 'bathroom', 'kitchen', 'living room', 'cellar'];
+
+/* ---------- today's adventure ---------- */
+function makeDay(date) {
+  const doy = Math.round((Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) - Date.UTC(date.getFullYear(), 0, 0)) / 864e5);
+  seed = date.getFullYear() * 10000 + (date.getMonth() + 1) * 100 + date.getDate();
+  for (let i = 0; i < 5; i++) rnd();
+  const item = pick(ITEMS), critter = pick(CRITTERS);
+  const stickers = shuffle(STICKERS).slice(0, 3);
+  const down = doy % 2 === 1;          // odd days: bed -> treasure. even days: cellar -> bed
+  const Cap = (s) => s.replace(/\b\w/g, (c) => c.toUpperCase());
+  const title = pick([
+    `The Great ${Cap(item.one)} Hunt`, `The Mystery of the Missing ${Cap(item.many)}`,
+    `Doodle and the Runaway ${Cap(item.many)}`, `The ${Cap(item.many)} That Went Bump`,
+    `Night of the Giggling ${Cap(critter.many)}`, `The Case of the Sneaky ${Cap(critter.many)}`,
+  ]);
+  const order = shuffle(TRAIL.map((_, i) => i));
+  const special = {};
+  order.slice(0, 5).forEach(i => special[i] = 'star');
+  order.slice(5, 8).forEach(i => special[i] = 'boo');
+  order.slice(8, 11).forEach(i => special[i] = 'eek');
+  const hidden = shuffle(HIDE).slice(0, 5);
+  const spots = []; const used = {};
+  for (const s of shuffle(SPOTS)) { if (!used[s.r] && spots.length < 3) { used[s.r] = 1; spots.push(s); } }
+  const mid = shuffle(ROOMS.slice(1, 5));
+  const startRoom = down ? 'attic' : 'cellar', endRoom = down ? 'cellar' : 'attic';
+  const wd = date.toLocaleDateString('en-US', { weekday: 'long' });
+  const goal = down ? 'the treasure chest' : 'bed';
+  const story = [
+    { room: startRoom, text: pick([
+      `One ${wd} ${down ? 'morning' : 'night'}, Doodle the ghost floated around the ${startRoom}. Oh no! All the ${item.many} were GONE!`,
+      `It was ${wd}. In the ${startRoom}, Doodle looked high and low. "Where did my ${item.many} go?"`,
+      `${wd} began with a mystery! Somebody had hidden every ${item.one} in the whole house.`]) },
+    { room: mid[0], text: pick([
+      `In the ${mid[0]}, some ${critter.many} were giggling. Doodle took a big, big breath...`,
+      `Doodle zoomed into the ${mid[0]}. A ${critter.one} was in the way! Time for the loudest word a ghost knows.`,
+      `"Did you take the ${item.many}?" Doodle asked the ${critter.many} in the ${mid[0]}. They only giggled. So...`]) },
+    { room: mid[1], text: pick([
+      `The ${critter.many} zipped away and dropped a ${stickers[0].n}! Doodle followed the trail into the ${mid[1]}.`,
+      `Whoosh! In the ${mid[1]}, Doodle found a ${stickers[0].n}, a ${stickers[1].n} and a very good clue.`,
+      `What a mess in the ${mid[1]}! A ${stickers[1].n} here, a ${stickers[2].n} there... and tiny footprints.`]) },
+    { room: endRoom, text: pick([
+      `At last! In the ${endRoom}, Doodle found all the ${item.many}. What happened next? YOU draw it!`,
+      `Down in the ${endRoom}`.replace('Down', down ? 'Down' : 'Up') + `, a surprise was waiting for Doodle. Draw the surprise!`,
+      `Doodle reached ${goal} with every single ${item.one}. Draw how the adventure ends!`]) },
+  ];
+  return { date, doy, item, critter, stickers, down, title, special, hidden, spots, story, startRoom, endRoom, goal };
+}
+
+/* ---------- page 1: the house board ---------- */
+function drawHouse(D) {
+  seed = 4242;                 // the house itself always looks the same
+  let s = '';
+  // sky and garden
+  s += `<circle cx="690" cy="178" r="24"/><path d="M690,142 v-12 M690,214 v12 M654,178 h-12 M726,178 h12 M664,152 l-8,-8 M716,152 l8,-8 M664,204 l-8,8 M716,204 l8,8" fill="none"/>`;
+  s += `<path d="M82,178 q-18,0 -16,-14 q2,-12 16,-10 q4,-16 22,-14 q16,2 16,16 q16,0 16,12 q0,10 -14,10Z"/>`;
+  s += line(0, 710, 90, 710) + line(670, 710, 760, 710);
+  s += `<path d="M10,710 l3,-10 l3,10 l3,-12 l3,12 M62,710 l3,-10 l3,10 l3,-12 l3,12 M690,710 l3,-10 l3,10 l3,-12 l3,12 M742,710 l3,-10 l3,10" fill="none" stroke-width="1.5"/>`;
+  s += `<path d="M28,710 v-30" fill="none"/>` + at(28, 668, .55, STICKERS[5].d);
+  s += `<path d="M740,710 v-34" fill="none"/>` + box(722, 652, 34, 22) + line(722, 652, 739, 664) + line(756, 652, 739, 664);
+  // underground
+  for (let i = 0; i < 26; i++) { const x = i % 2 ? 12 + rnd() * 60 : 688 + rnd() * 60, y = 730 + rnd() * 150; s += `<circle cx="${f(x)}" cy="${f(y)}" r="${f(1.5 + rnd() * 3)}"/>`; }
+  s += `<path d="M22,860 q8,-10 16,0 t16,0" fill="none"/><circle cx="56" cy="860" r="1.2" ${DOT}/>`;
+  // chimney, roof
+  s += box(548, 168, 44, 110) + box(542, 158, 56, 12);
+  s += `<path d="M570,152 q-10,-7 0,-13 q8,-5 2,-11" fill="none"/>`;
+  s += poly([[380, 150], [42, 334], [718, 334]]);
+  s += line(380, 172, 96, 328) + line(380, 172, 664, 328);
+  // walls and floors (gaps where the trail floats through)
+  s += box(90, 330, 580, 550, 'fill="#fff"');
+  s += line(90, 330, 492, 330) + line(545, 330, 670, 330);
+  s += line(90, 520, 134, 520) + line(190, 520, 670, 520);
+  s += line(90, 710, 566, 710) + line(622, 710, 670, 710);
+  s += line(380, 330, 380, 418) + line(372, 418, 388, 418) + line(380, 520, 380, 608) + line(372, 608, 388, 608);
+  // attic
+  s += `<circle cx="380" cy="212" r="27"/><path d="M353,212 h54 M380,185 v54" fill="none"/>`;
+  s += cobweb(380, 174, -1) + bed(122, 330) + trunk(560, 330);
+  // bedroom
+  s += windowPane(118, 350, 70, 62) + frame(215, 348, 50, 40) + bed(100, 520) + `<path d="M270,520 q40,-10 80,0" fill="none"/>` + plant(336, 520);
+  // bathroom
+  s += mirror(455, 378) + tub(545, 520) + box(425, 478, 60, 12) + line(455, 490, 455, 520) + `<path d="M440,478 v-10 q0,-8 10,-8" fill="none"/>`;
+  s += `<path d="M640,345 v40 M625,385 h30 l-5,22 h-20Z"/>`;
+  // kitchen
+  s += fridge(96, 710) + clock(196, 560) + shelf(180, 600, 90) + box(232, 584, 14, 16) + box(250, 580, 12, 20) + counter(255, 710, 112);
+  // living room
+  s += frame(440, 544, 62, 46) + sofa(402, 710) + fireplace(586, 710) + plant(545, 710);
+  // cellar
+  s += `<path d="M90,728 h200 v-18 M430,710 v22 h240" fill="none"/>` + cobweb(668, 712, -1) + shelf(300, 752, 120);
+  s += `<rect x="312" y="734" width="14" height="18" rx="3"/><rect x="332" y="738" width="12" height="14" rx="3"/><rect x="388" y="732" width="16" height="20" rx="3"/>`;
+  s += barrel(630, 880) + crate(540, 880, 34) + crate(398, 880, 28) + chest(CHEST[0], 870);
+  s += `<path d="M96,880 v-150 M112,880 v-150 M96,750 h16 M96,775 h16 M96,800 h16" fill="none" stroke-width="1.4" opacity="0"/>`;
+
+  // hidden things
+  for (const [x, y] of D.hidden) s += at(x, y, .72, D.item.d, `transform-origin="0 0"`).replace('scale(0.72)', `rotate(${f(jit(25))}) scale(.72)`);
+  // sticker spots
+  D.spots.forEach((sp, i) => {
+    const [x, y] = sp.p;
+    s += `<rect x="${x - 26}" y="${y - 26}" width="52" height="52" rx="8" stroke-dasharray="5 5" stroke-width="1.8"/>` +
+      txt(x, y - 4, 'ABC'[i], 20, 'text-anchor="middle" font-weight="900"') + txt(x, y + 14, 'glue', 10, 'text-anchor="middle"');
+  });
+  // the trail
+  const a = D.down ? BED : CHEST, b = D.down ? CHEST : BED;
+  const pts = D.down ? TRAIL : TRAIL.slice().reverse();
+  s += `<path d="M${a[0]},${a[1]} ${pts.map(p => 'L' + p[0] + ',' + p[1]).join(' ')} L${b[0]},${b[1]}" fill="none" stroke-width="3.5" stroke-dasharray="1 9"/>`;
+  pts.forEach((p, n) => {
+    const kind = D.special[TRAIL.indexOf(p)];
+    s += `<circle cx="${p[0]}" cy="${p[1]}" r="18" stroke-width="${kind ? 3.2 : 2.4}"/>`;
+    if (kind === 'star') s += at(p[0], p[1] + 1, 1, star(13));
+    else if (kind === 'boo') s += txt(p[0], p[1] + 5, 'BOO', 13, 'text-anchor="middle" font-weight="900"');
+    else if (kind === 'eek') s += at(p[0], p[1], .82, D.critter.d);
+    else s += txt(p[0], p[1] + 5, n + 1, 14, 'text-anchor="middle"');
+  });
+  const lab = (p, t, dy) => `<g transform="translate(${p[0]} ${p[1] + dy}) rotate(-6)">` + hollow(0, 0, t, 22, 'text-anchor="middle"') + `</g>`;
+  s += lab(BED, D.down ? 'START' : 'FINISH', -52) + lab(CHEST, D.down ? 'FINISH' : 'START', -62);
+
+  // header
+  let h = hollow(380, 52, "DOODLE'S PAPER HOUSE", 40, 'text-anchor="middle"');
+  h += txt(380, 86, `★ ${D.title} ★`, 22, 'text-anchor="middle" font-weight="900"');
+  h += txt(380, 110, `${D.date.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })} · Adventure #${D.doy} · Find ${D.hidden.length} hidden ${D.item.many} and colour them in!`, 13, 'text-anchor="middle"');
+
+  // how to play + score
+  const rules = [
+    `1. Colour it all in. Cut out Doodle and Smudge from page 2.`,
+    `2. Take turns to flip a coin. HEADS = float 2 circles. TAILS = float 1 circle.`,
+    `3. Star = colour one of your stars. BOO = shout "BOO!" and float 2 more.`,
+    `4. Land on a ${D.critter.one}? Eek! Float back 1 circle.`,
+    `5. Float past a dashed box? Glue its sticker on (A, B or C).`,
+    `6. First ghost to reach ${D.goal} wins. Most stars = star champion!`,
+  ];
+  let r = box(28, 898, 476, 132) + hollow(42, 920, 'HOW TO PLAY', 16);
+  rules.forEach((t, i) => r += txt(42, 938 + i * 16.5, t, 11.5));
+  r += box(514, 898, 218, 132) + hollow(526, 920, 'MY STARS', 16);
+  ['Doodle', 'Smudge'].forEach((n, k) => {
+    r += txt(526, 946 + k * 30, n, 13);
+    for (let i = 0; i < 5; i++) r += at(592 + i * 30, 941 + k * 30, 1, star(12));
+  });
+  r += txt(526, 1008, `${D.item.many[0].toUpperCase() + D.item.many.slice(1)} found:`, 13);
+  for (let i = 0; i < 5; i++) r += `<rect x="${636 + i * 19}" y="995" width="15" height="15" rx="3"/>`;
+  return svg(h + s + r);
+}
+
+/* ---------- page 2: comic + cut-outs ---------- */
+function scene(room, x, y, w, h) {
+  const F = y + h - 24, L = x + 14, wy = y + 84;
+  let s = line(x + 4, F, x + w - 4, F);
+  if (room === 'attic') s += `<path d="M${x + 2},${y + 150} L${x + 90},${y + 62} M${x + w - 2},${y + 150} L${x + w - 90},${y + 62}" fill="none"/>` + trunk(L, F) + cobweb(x + w - 4, y + 66, -1);
+  if (room === 'bedroom') s += bed(L + 4, F) + windowPane(L + 8, wy, 54, 46);
+  if (room === 'bathroom') s += tub(L, F) + mirror(L + 34, wy + 26);
+  if (room === 'kitchen') s += fridge(L, F) + clock(L + 80, wy + 20);
+  if (room === 'living room') s += sofa(L, F) + frame(L + 10, wy, 56, 42);
+  if (room === 'cellar') s += barrel(L, F) + crate(L + 54, F, 34) + cobweb(x + 4, y + 66, 1);
+  return s;
+}
+function drawComic(D) {
+  seed = 777 + D.doy;
+  let s = hollow(380, 46, "TODAY'S COMIC", 34, 'text-anchor="middle"');
+  s += txt(380, 76, `${D.title} — stick the ghosts in, fill the speech bubbles, colour it all!`, 14, 'text-anchor="middle"');
+  const faces = ['wow', 'boo', 'happy', 'sleepy'];
+  D.story.forEach((p, i) => {
+    const x = i % 2 ? 390 : 30, y = i < 2 ? 95 : 350, w = 340, h = 240;
+    s += box(x, y, w, h, 'stroke-width="3.6"');
+    if (i < 3) s += scene(p.room, x, y, w, h);
+    else s += line(x + 4, y + h - 24, x + w - 4, y + h - 24);
+    // caption
+    const lines = wrap(p.text, 46);
+    s += box(x + 8, y + 8, w - 16, lines.length * 15.5 + 12);
+    lines.forEach((t, k) => s += txt(x + 16, y + 26 + k * 15.5, t, 12));
+    // glue spot for the ghost
+    const gx = x + (i === 3 ? 70 : 178), gy = y + 150;
+    s += at(gx, gy, .8, `<path d="${GHOST_BODY}" stroke="#777" stroke-dasharray="5 5"/>`) +
+      txt(gx, gy - 2, 'glue', 10, 'text-anchor="middle" fill="#555"') + txt(gx, gy + 14, 'ghost ' + (i + 1), 10, 'text-anchor="middle" fill="#555"');
+    if (i === 3) {
+      s += `<g transform="translate(${x + 250} ${y + 205}) rotate(-5)">` + hollow(0, 0, 'THE END', 24, 'text-anchor="middle"') + `</g>`;
+      s += txt(x + 225, y + 100, 'draw the ending here!', 11, 'text-anchor="middle" fill="#666"');
+    } else {
+      const bx = x + 268, by = y + 122;
+      s += `<path d="M${bx - 44},${by + 22} L${gx + 26},${gy - 8} L${bx - 22},${by + 28}"/><ellipse cx="${bx}" cy="${by}" rx="62" ry="32"/><path d="M${bx - 42},${by + 21} L${bx - 24},${by + 27}" stroke="#fff" stroke-width="4"/>`;
+      if (i === 1) s += hollow(bx, by + 10, 'BOO!', 28, 'text-anchor="middle"');
+      const things = i === 0 ? [D.item.d, D.item.d] : i === 1 ? [D.critter.d, D.critter.d] : [D.stickers[0].d, D.item.d];
+      things.forEach((d, k) => s += at(x + 250 + k * 46, y + h - 44 - k * 6, i === 2 && k === 0 ? .8 : 1, d));
+    }
+    s += `<circle cx="${x + w - 4}" cy="${y + h - 4}" r="13"/>` + txt(x + w - 4, y + h + 1, i + 1, 15, 'text-anchor="middle" font-weight="900"');
+  });
+
+  // cut-outs
+  s += `<rect x="20" y="606" width="720" height="424" rx="14" fill="none" stroke-dasharray="9 7" stroke-width="2"/>`;
+  s += `<rect x="40" y="594" width="188" height="24" fill="#fff" stroke="none"/>` + txt(48, 612, '✂ CUT-OUTS — colour first!', 14, 'font-weight="900"');
+  const pawn = (x, name, extra) => at(x, 692, 1.25, ghost('happy', extra)) + box(x - 46, 742, 92, 34) + `<path d="M${x - 46},742 h92" stroke="#fff" stroke-width="4"/><path d="M${x - 46},742 h92" stroke-dasharray="4 4" stroke-width="1.4"/>` +
+    txt(x, 764, name, 13, 'text-anchor="middle" font-weight="900"');
+  s += pawn(95, 'DOODLE', '') + pawn(225, 'SMUDGE', BOW);
+  s += txt(160, 794, 'fold the name tab back so your ghost stands up', 10.5, 'text-anchor="middle"');
+  faces.forEach((fc, i) => {
+    const x = 345 + i * 100;
+    s += at(x, 672, .8, ghost(fc)) + txt(x, 724, 'ghost ' + (i + 1), 11, 'text-anchor="middle"');
+  });
+  D.stickers.forEach((st, i) => {
+    const x = 345 + i * 100;
+    s += `<circle cx="${x}" cy="808" r="38" stroke-dasharray="5 5" stroke-width="1.8"/>` + at(x, 810, 1.15, st.d) +
+      `<circle cx="${x - 30}" cy="778" r="11"/>` + txt(x - 30, 783, 'ABC'[i], 14, 'text-anchor="middle" font-weight="900"') + txt(x, 862, st.n, 11, 'text-anchor="middle"');
+  });
+  s += at(650, 808, 1, `<polygon points="${starPts(46, 34).replace(/ $/, '')}"/>`.replace('points="', 'points="')) + `<circle cx="650" cy="808" r="27"/>` +
+    txt(650, 804, 'I DID', 11, 'text-anchor="middle" font-weight="900"') + txt(650, 818, 'IT!', 12, 'text-anchor="middle" font-weight="900"') + txt(650, 868, 'medal', 11, 'text-anchor="middle"');
+  // draw-your-own row
+  s += txt(345 - 38, 896, 'Draw your own stickers and friends:', 12, 'font-weight="900"');
+  for (let i = 0; i < 4; i++) s += `<circle cx="${345 + i * 100}" cy="952" r="42" stroke-dasharray="5 5" stroke-width="1.8"/>`;
+  // name plate
+  s += box(36, 822, 250, 190) + hollow(50, 848, 'THIS COMIC IS BY', 15);
+  s += line(52, 884, 270, 884) + txt(52, 908, 'Who won today?', 12) + line(52, 936, 270, 936) + txt(52, 960, 'Best bit of the adventure:', 12) + line(52, 990, 270, 990);
+  return svg(s);
+}
+const svg = (inner) => `<svg viewBox="0 0 760 1040" xmlns="http://www.w3.org/2000/svg"><g fill="#fff" stroke="#111" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round">${inner}</g></svg>`;
+
+/* ---------- ui ---------- */
+let day = new Date();
+function show() {
+  const D = makeDay(day);
+  document.getElementById('sheet1').innerHTML = drawHouse(D);
+  document.getElementById('sheet2').innerHTML = drawComic(D);
+  document.getElementById('dayDate').textContent = day.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' }) + ' · #' + D.doy;
+  document.getElementById('dayTitle').textContent = D.title;
+  document.title = `${D.title} — Doodle's Paper House`;
+}
+function step(n) { day = new Date(day.getFullYear(), day.getMonth(), day.getDate() + n); show(); }
+document.getElementById('prev').onclick = () => step(-1);
+document.getElementById('next').onclick = () => step(1);
+document.getElementById('today').onclick = () => { day = new Date(); show(); };
+document.getElementById('print').onclick = () => print();
+addEventListener('keydown', (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+show();
+</script>
+</body>
+</html>

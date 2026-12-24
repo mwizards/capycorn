@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Orange Squad — iso engine demo</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #2d4a2a; touch-action: none; }
+  #c { display: block; }
+  #hud { position: fixed; left: 8px; bottom: 8px; font: 12px/1.3 system-ui, sans-serif; color: #fff; background: rgba(40,25,10,.55); padding: 4px 8px; border-radius: 8px; pointer-events: none; }
+  #sq-selftest { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"></div>
+<pre id="sq-selftest"></pre>
+<script>
+  // A queued art entry, pushed BEFORE the engine loads (the contract allows either order):
+  // the capybara's generated run frames from the platformer, as a real animation.
+  var SQ = globalThis.SQ = globalThis.SQ || {}; SQ.artQueue = SQ.artQueue || [];
+  SQ.artQueue.push({ id: 'hero.capy', src: 'assets/capy-creek/capy-frames.png', cell: [239.2, 252], anchor: [122, 226], drawHeight: 101,
+    faces: 'right', priority: 5,
+    anims: { run: { frames: [0, 1, 2, 3, 4, 5], fps: 12, loop: true }, idle: { frames: [0], fps: 1 }, cheer: { frames: [6, 7], fps: 4, loop: true },
+             hurt: { frames: [11], fps: 1 }, dizzy: { frames: [12], fps: 1 } } });
+</script>
+<script src="../iso.js"></script>
+<script>
+(function () {
+  'use strict';
+  var iso = SQ.iso;
+  iso.art.base = '../../';
+  var Q = new URLSearchParams(location.search);
+  var NIGHT = Q.get('night') === '1', CAMMAP = Q.get('cam') === 'map', T0 = +(Q.get('t') || 0), ORDER = Q.get('scene') === 'order', STRESS = Q.get('stress') === '1';
+  // ?stress=1 adds 60 invaders and 200 projectiles around the camera (the bible's performance target)
+  // ?scene=order pins actors where draw order matters: behind a tree, behind the palace (x-ray), behind and in front of the cliff
+
+  var ROWS = [
+    'fffffffggggggggggwwdwwsggggggg',
+    'fffffffgggggggggswwddwgggggggg',
+    'ffffffgggggggggggswwddwsmgmmgg',
+    'ffffffggggggggggggwwddwsgmmgmg',
+    'fffffggggggggggggswwddwsmpppmg',
+    'fffffggggggggggggswwdwwmmgpmgg',
+    'ffffggggggggggggggwwddwsgmpgmg',
+    'ffffggggttttgggggswwddwsggpggg',
+    'gggggggttttttgggswwddwsgggpggg',
+    'gggggggttttttggggwwddwggggpggg',
+    'gggggggttttttgggswwdwwsgggpggg',
+    'gggggggttttttggswwddwsggggpggg',
+    'ggggggggttttggggwwddwsggggpggg',
+    'ggggggggggpggggswwddwgggggpggg',
+    'gggggggggpppppppbbbbbppppppppp',
+    'ggggggggggggggggwwdwwsgggggggg',
+    'gcccccgggggggggswwddwsgggggggg',
+    'gcCCccggggggggggswwddwgggggggg',
+    'gcCCccgggggggggggwwddwsggggggg',
+    'gcccccgggggggggswwddwsgggggggg',
+    'gcccccgssggggmmmgswwdwwsgggggg',
+    'ggggggggggggmmmmmgwwddwggggggg',
+    'gggggsgwwwggmmmmmswwddwsgggggg',
+    'gggggswdddwsmmmmmswwddwsgggggg',
+    'ggggggwdddwsmmmmmgwwddwsgggggg',
+    'gggggggwwwggmmmmmswwdwwggggggg',
+    'gggggggggggggmmmswwddwsggggggg',
+    'gggggggggggggggggwwddwsggggggg',
+    'ggggggggggggggggswwddwsggggggg',
+    'gggggggggggggggswwddwggggggggg'
+  ];
+  var LEGEND = { g: 'grass', m: 'meadow', f: 'forest', p: 'path', s: 'sand', t: 'stone', w: 'water', d: 'deep', c: 'cliff', C: 'cliff2', b: 'bridge' };
+  var cliff2 = {}; for (var k in iso.terrainStyles.cliff) cliff2[k] = iso.terrainStyles.cliff[k]; cliff2.elev = 2;
+
+  iso.init(document.getElementById('c'), { background: '#6fae52' });
+  iso.setTerrain({ rows: ROWS, legend: LEGEND }, { cliff2: cliff2 });
+  if (NIGHT) iso.setNight(0.7, '#0c1838');
+
+  // ---- static scenery (world positions are tile coordinates; props sit at tile centres)
+  var props = [
+    ['building.palace', 9.6, 9.6], ['building.portal', 26.5, 2.6],
+    ['prop.orangeTree', 14.5, 9.5], ['prop.orangeTree', 6.5, 12.5], ['prop.orangeTree', 13.5, 5.5], ['prop.orangeTree', 23.5, 11.5], ['prop.orangeTree', 28.5, 9.5],
+    ['prop.orangeTree', 9.5, 17.5], ['prop.orangeTree', 15.2, 17.6],
+    ['prop.pine', 1.5, 1.5], ['prop.pine', 3.5, 0.8], ['prop.pine', 0.8, 4.2], ['prop.pine', 4.6, 3.2], ['prop.pine', 2.5, 6.3], ['prop.pine', 6.2, 1.2],
+    ['prop.bush', 12.3, 14.9], ['prop.bush', 16.4, 12.6], ['prop.bush', 7.2, 19.3], ['prop.bush', 24.3, 16.6],
+    ['prop.boulder', 17.2, 3.4], ['prop.boulder', 23.8, 21.2], ['prop.boulder', 6.4, 15.5], ['prop.boulder', 11.6, 27.4],
+    ['prop.crate', 15.3, 13.4], ['prop.crate', 15.4, 15.4], ['prop.crate', 22.4, 15.5],
+    ['prop.hay', 12.5, 19.6], ['prop.fenceA', 24.5, 6.4], ['prop.fenceB', 28.4, 12.2], ['prop.tent', 27.3, 18.4], ['prop.cannon', 25.6, 19.8],
+    ['prop.banner', 28.2, 17], ['prop.cage', 24.6, 24.6], ['prop.lantern', 12.6, 12.8], ['prop.lantern', 8.2, 14.7], ['prop.lantern', 23, 13.3], ['prop.lantern', 27.4, 5.3],
+    ['prop.picnic', 14.2, 23.2], ['prop.hideout', 4.4, 10.2], ['prop.hideout', 18.5, 26.2],
+    ['tower.snacker', 12.8, 8.4], ['tower.chill', 7.0, 7.6], ['tower.mortar', 12.4, 11.4]
+  ];
+  var lanterns = props.filter(function (p) { return p[0] === 'prop.lantern'; });
+
+  // ---- moving actors: walk loops (world points); each has art id, speed (tiles/s), phase
+  function loop(pts) { var L = [0]; for (var q = 1; q <= pts.length; q++) { var a = pts[q - 1], b = pts[q % pts.length]; L.push(L[q - 1] + Math.hypot(b[0] - a[0], b[1] - a[1])); } return { pts: pts, L: L }; }
+  function along(lp, d, out) {
+    var tot = lp.L[lp.L.length - 1]; d = ((d % tot) + tot) % tot;
+    for (var q = 0; q < lp.pts.length; q++) if (d <= lp.L[q + 1]) {
+      var a = lp.pts[q], b = lp.pts[(q + 1) % lp.pts.length], f = (d - lp.L[q]) / (lp.L[q + 1] - lp.L[q]);
+      out.x = a[0] + (b[0] - a[0]) * f; out.y = a[1] + (b[1] - a[1]) * f; out.dx = b[0] - a[0]; out.dy = b[1] - a[1]; return out;
+    }
+    return out;
+  }
+  var paths = {
+    capy: loop([[10.6, 13.6], [16, 14.6], [17.2, 16.6], [13.5, 17.6], [9.4, 16], [8.4, 14.2]]),
+    sparkle: loop([[12.2, 15.8], [15.6, 15.2], [14.8, 19.2], [11.6, 20.4], [10.2, 18.0]]),
+    cub: loop([[23, 13.2], [16.0, 13.5], [12.6, 10.6], [15.6, 8.6], [17.6, 10.6], [23.3, 9.8], [24.6, 11.6]]),
+    sprinter: loop([[26.4, 5], [26.6, 13.4], [22.6, 14.5], [16.5, 14.5], [22.8, 14.6], [26.8, 13.6]]),
+    bruiser: loop([[24.5, 17.5], [27.5, 22.5], [23.5, 26.5], [21.2, 20.0]]),
+    slinger: loop([[13.2, 2.4], [16.0, 4.8], [14.4, 7.0], [11.4, 4.2]])
+  };
+  var actors = [
+    { id: 'hero.capy', path: 'capy', speed: 2.2, glow: '#ff9f1a', hero: true },
+    { id: 'hero.sparkle', path: 'sparkle', speed: 2.6, glow: '#c77dff', hero: true, seed: 2 },
+    { id: 'enemy.cub', path: 'cub', speed: 2.0, enemy: true, hp: 0.7 },
+    { id: 'enemy.sprinter', path: 'sprinter', speed: 3.4, enemy: true, hp: 1 },
+    { id: 'enemy.bruiser', path: 'bruiser', speed: 1.3, enemy: true, hp: 0.4 },
+    { id: 'enemy.slinger', path: 'slinger', speed: 1.6, enemy: true, hp: 0.85, phase: 3 }
+  ];
+  var king = { id: 'enemy.king', x: 25.2, y: 4.6 };
+  var friends = ['friend.momo', 'friend.pip', 'friend.coincat'];
+  var trail = [];
+  var items = [['orange', 17.5, 12.2], ['star', 4.2, 12.6], ['heart', 11.4, 22.2], ['power', 2.5, 8.6], ['shield', 20.3, 23.5], ['zoom', 17.8, 21.2], ['magnet', 24.2, 8.4],
+               ['weaponCrate', 13.8, 16.4], ['melon', 9.2, 20.3], ['bomb', 6.4, 16.7], ['lemon', 22.8, 25.4], ['tangerine', 16.6, 9.8], ['acorn', 27.1, 21.2]];
+
+  // explored mask for the minimap
+  var explored = new Uint8Array(30 * 30);
+  function explore(x, y, r) { for (var j = Math.max(0, Math.floor(y - r)); j <= Math.min(29, Math.ceil(y + r)); j++) for (var i = Math.max(0, Math.floor(x - r)); i <= Math.min(29, Math.ceil(x + r)); i++) if ((i + 0.5 - x) * (i + 0.5 - x) + (j + 0.5 - y) * (j + 0.5 - y) < r * r) explored[j * 30 + i] = 1; }
+  explore(10, 12, 7);
+
+  if (CAMMAP) {
+    var z = Math.min(iso.W / ((30 + 30) * 40), iso.H / ((30 + 30) * 20 + 120)) * 0.98;
+    iso.camSnap(15, 15, z);
+  } else iso.camSnap(12, 14, 1);
+
+  var msLog = window.__ms = [], t = T0, last = performance.now(), tmp = {}, mini = null, miniT = -1, fpsAcc = 0, fpsN = 0, fps = 0;
+  var nextSplat = 0.6, nextConf = 2.5, says = ['Splat!', 'Hey!', 'Yum!', 'Oops!'], sayN = 0;
+
+  function frame(nowMs) {
+    var dt = Math.min(0.05, (nowMs - last) / 1000); last = nowMs; t += dt;
+    fpsAcc += dt; fpsN++; if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+    // positions
+    var pos = {};
+    actors.forEach(function (a, n) {
+      along(paths[a.path], t * a.speed + (a.phase || 0) + n * 1.7, tmp);
+      a.x = tmp.x; a.y = tmp.y;
+      var sdx = tmp.dx - tmp.dy; a.flip = sdx < 0; // screen-x direction of travel
+      pos[a.id] = a;
+    });
+    if (ORDER) {
+      var pin = { 'enemy.cub': [13.9, 9.1], 'enemy.sprinter': [15.3, 10.5], 'hero.sparkle': [9.0, 8.7], 'hero.capy': [3.5, 15.85], 'enemy.bruiser': [6.6, 18.7], 'enemy.slinger': [4.2, 14.8] };
+      actors.forEach(function (a) { var q = pin[a.id]; if (q) { a.x = q[0]; a.y = q[1]; } });
+    }
+    var capy = pos['hero.capy'], sparkle = pos['hero.sparkle'];
+    trail.unshift({ x: capy.x, y: capy.y }); if (trail.length > 200) trail.length = 200;
+    explore(capy.x, capy.y, 4); explore(sparkle.x, sparkle.y, 4);
+    if (ORDER) iso.camSnap(9.5, 13, 0.9); else if (!CAMMAP) iso.camFrame([capy, sparkle], { zoom: +(Q.get('zoom') || 1) });
+
+    iso.beginFrame(dt);
+    // scenery
+    props.forEach(function (p) { iso.sprite(p[0], p[1], p[2], 0); });
+    // portal swirl behind the frame's transparent centre
+    var portal = props[1];
+    iso.add(portal[1], portal[2], 0, function (c, p) {
+      var k = p.k, cx = p.x, cy = p.y - 87 * k, rx = 36 * k, ry = 54 * k;
+      c.save(); c.beginPath(); c.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2); c.clip();
+      var cols = ['#ff5a7a', '#ff9f1a', '#ffd84a', '#7ee36b', '#5ad1ff', '#b98cff'];
+      for (var q = 0; q < 12; q++) {
+        var a0 = p.t * 2.2 + q * Math.PI / 6;
+        c.fillStyle = cols[q % 6]; c.beginPath(); c.moveTo(cx, cy);
+        for (var s = 0; s <= 10; s++) { var a = a0 + s * 0.06, r = s / 10 * 70 * k; c.lineTo(cx + Math.cos(a + s * 0.25) * r, cy + Math.sin(a + s * 0.25) * r * 1.4); }
+        c.arc(cx, cy, 80 * k, a0 + 0.85, a0 + 0.6, true); c.closePath(); c.fill();
+      }
+      var g = c.createRadialGradient(cx, cy, 0, cx, cy, ry); g.addColorStop(0, 'rgba(255,255,255,0.95)'); g.addColorStop(0.35, 'rgba(255,255,255,0.2)'); g.addColorStop(1, 'rgba(80,0,120,0.35)');
+      c.fillStyle = g; c.fillRect(cx - rx, cy - ry, rx * 2, ry * 2); c.restore();
+    }, { depthBias: -0.01 });
+    if (STRESS) {
+      var ids = ['enemy.cub', 'enemy.sprinter', 'enemy.bruiser', 'enemy.slinger'];
+      for (var e1 = 0; e1 < 60; e1++) {
+        var ang = e1 * 2.4 + t * (0.15 + (e1 % 5) * 0.04), rad = 2 + (e1 % 9) * 0.6, ex = capy.x + Math.cos(ang) * rad, ey = capy.y + Math.sin(ang) * rad;
+        iso.sprite(ids[e1 % 4], ex, ey, 0, { anim: 'run', t: t + e1 * 0.13, move: 1, seed: e1, flip: Math.sin(ang) > 0, flash: (e1 % 11 === 0) ? 0.5 : 0 });
+        if (e1 % 3 === 0) iso.bar(ex, ey, 0, (e1 % 7) / 7, { oy: 86, w: 36 });
+      }
+      for (var p1 = 0; p1 < 200; p1++) {
+        var pa = p1 * 0.7 + t * 1.3, pr = ((t * 3 + p1 * 0.37) % 6), px = capy.x + Math.cos(pa) * pr, py = capy.y + Math.sin(pa) * pr;
+        if (p1 % 4) iso.sprite('item.sheet', px, py, 0.6, { anim: p1 % 8 ? 'orange' : 'melon', scale: 0.55, shadow: 0.12 });
+        else iso.add(px, py, 0.6, function (c, q) { c.fillStyle = '#ff9f1a'; c.strokeStyle = '#3b2414'; c.lineWidth = 2; c.beginPath(); c.arc(q.x, q.y, 6 * q.k, 0, 7); c.fill(); c.stroke(); });
+      }
+      if (Math.random() < 0.5) iso.burst('juice', capy.x + Math.random() * 4 - 2, capy.y + Math.random() * 4 - 2, 0.5, 10);
+    }
+    // items bob and spin
+    items.forEach(function (it, n) {
+      iso.sprite('item.sheet', it[1], it[2], 0.12 + 0.1 * Math.abs(Math.sin(t * 3 + n)), { anim: it[0], shadow: 0.22, scale: it[0] === 'weaponCrate' ? 1.3 : 1, glow: it[0] === 'power' ? '#ffb000' : null });
+    });
+    // actors
+    actors.forEach(function (a, n) {
+      var hurt = a.enemy && ((t + n) % 5) < 0.35;
+      iso.sprite(a.id, a.x, a.y, 0, { anim: hurt ? 'hurt' : 'run', t: t + n, flip: a.flip, move: 1, seed: a.seed || n, glow: a.glow, xray: a.hero, flash: hurt ? 0.6 * (1 - ((t + n) % 5) / 0.35) : 0 });
+      if (a.hero) {
+        iso.ringUnder(a.x, a.y, { color: a.glow });
+        var aim = Math.sin(t * 1.3 + n) * 0.6 + (a.flip ? Math.PI : 0);
+        var left = Math.cos(aim) < 0;
+        iso.sprite(a.id === 'hero.capy' ? 'blaster.capy' : 'blaster.sparkle', a.x, a.y, 0, { rot: aim, flipY: left, ox: left ? -14 : 14, oy: -30, depthBias: 0.01, shadow: false });
+      }
+      if (a.enemy) iso.bar(a.x, a.y, 0, a.hp, { oy: a.id === 'enemy.bruiser' ? 104 : 88, w: 40, segs: 4 });
+    });
+    // target marker in the capybara's colour on the nearest cheetah
+    iso.targetMarker(pos['enemy.cub'].x, pos['enemy.cub'].y, { color: '#ff9f1a' });
+    // the king roars by the portal
+    var roar = (t % 4) < 1.2;
+    iso.sprite('enemy.king', king.x, king.y, 0, { anim: roar ? 'roar' : 'idle', t: t, flip: true });
+    iso.bar(king.x, king.y, 0, 0.8, { oy: 210, w: 110, h: 10, color: '#ff5a7a' });
+    // friends hop behind the capybara in a line
+    friends.forEach(function (id, n) {
+      var p = trail[Math.min(trail.length - 1, 22 + n * 20)];
+      var q = trail[Math.min(trail.length - 1, 26 + n * 20)];
+      iso.sprite(id, p.x, p.y, 0, { anim: 'run', t: t + n * 0.3, move: 1, flip: ((p.x - p.y) - (q.x - q.y)) < 0, seed: n * 3 });
+    });
+    var mo = trail[Math.min(trail.length - 1, 22)];
+    if ((t % 6) < 2.5) iso.bubble('Yum!', mo.x, mo.y, 0, { oy: 70, age: (t % 6) });
+    // telegraphs: an acorn landing spot near the slinger, a bruiser charge lane
+    var sl = pos['enemy.slinger'];
+    iso.groundCircle(sl.x + 1.6, sl.y + 1.2, 0.9, { color: '#ff7a3c', pulse: true, progress: (t % 1.5) / 1.5 });
+    var br = pos['enemy.bruiser'];
+    iso.groundLine(br.x, br.y, br.x - 3.2, br.y - 2.0, { color: '#ff4a4a', progress: (t % 2) / 2 });
+    // hideout shelter ring + a revive ring
+    iso.ring(4.4, 10.2, 0, 1 - (t % 6) / 6, { oy: 120, color: '#7ee36b', icon: '' });
+    iso.ring(sparkle.x, sparkle.y, 0, (t % 1.5) / 1.5, { oy: 120, r: 14, color: '#ff5a7a', icon: '+' });
+    // juice: splats, particles and speech bubbles
+    if (t > nextSplat) {
+      nextSplat = t + 0.7;
+      var e = actors[2 + Math.floor(Math.random() * 4)];
+      iso.burst('juice', e.x, e.y, 0.6, 14);
+      iso.burst('star', e.x, e.y, 0.9, 3);
+      iso.decal('splat', e.x + (Math.random() - 0.5) * 0.5, e.y + (Math.random() - 0.5) * 0.5, { color: Math.random() < 0.7 ? '#ff9f1a' : '#ffcc33', size: 0.35 + Math.random() * 0.25, life: 9 });
+      iso.say(says[sayN++ % says.length], e.x, e.y, 0, { follow: e, oy: 92, life: 1.1 });
+      if (sayN % 3 === 0) iso.floatText('+1', e.x, e.y, 1.4, { color: '#ffd84a' });
+    }
+    if (t > nextConf) { nextConf = t + 4; iso.burst('confetti', 9.6, 9.6, 3, 40); iso.burst('sparkle', 4.4, 10.2, 0.8, 8); iso.decal('ring', 9.6, 9.6, { color: '#ffffff', size: 1.4, life: 0.8, fade: 0.6, alpha: 0.6 }); }
+    if (Math.random() < dt * 3) iso.emit('leaf', 14.5 + Math.random() - 0.5, 9.5 + Math.random() - 0.5, 2.6);
+    if (Math.random() < dt * 8) iso.emit('dust', capy.x, capy.y, 0.05);
+    // night lights
+    if (NIGHT) {
+      lanterns.forEach(function (l) { iso.light(l[1], l[2], 1.6, 4.2, { color: '#ffcf6b' }); });
+      iso.light(9.6, 9.6, 1, 5, { color: '#ffb35a', intensity: 0.85 });
+      iso.light(26.5, 2.6, 1.5, 4, { color: '#c98cff' });
+      iso.light(capy.x, capy.y, 1, 3.2, { color: '#ffd9a0', intensity: 0.8 });
+      iso.light(sparkle.x, sparkle.y, 1, 3.2, { color: '#e2c4ff', intensity: 0.8 });
+    }
+    iso.flush();
+    msLog.push(iso.stats.ms); if (msLog.length > 600) msLog.shift();
+
+    // minimap (what the UI lane would do): redraw a few times a second
+    if (t - miniT > 0.4 || !mini) { mini = iso.renderMinimap({ width: 200, explored: explored, canvas: mini && mini.canvas }); miniT = t; }
+    var c = iso.ctx, P = iso.pixelScale, mx = iso.W - 212, my = 12;
+    c.setTransform(P, 0, 0, P, 0, 0);
+    c.fillStyle = 'rgba(255,248,232,0.92)'; iso.roundRect(c, mx - 6, my - 6, 212, 112, 14); c.fill();
+    c.lineWidth = 3; c.strokeStyle = '#3b2414'; c.stroke();
+    c.drawImage(mini.canvas, mx, my, mini.w, mini.h);
+    [[capy, '#ff9f1a'], [sparkle, '#c77dff']].concat(actors.filter(function (a) { return a.enemy; }).map(function (a) { return [a, '#e8553e']; })).forEach(function (d) {
+      var m = mini.toMini(d[0].x, d[0].y); c.fillStyle = d[1]; c.beginPath(); c.arc(mx + m.x, my + m.y, d[1] === '#e8553e' ? 2.6 : 3.6, 0, 7); c.fill(); c.lineWidth = 1.2; c.strokeStyle = '#3b2414'; c.stroke();
+    });
+    var st = iso.stats;
+    document.getElementById('hud').textContent = fps + ' fps | ' + st.ms + ' ms | sprites ' + st.sprites + ' | items ' + st.items + ' | particles ' + st.particles + ' | decals ' + st.decals + ' | chunks ' + st.chunks + ' | zoom ' + iso.cam.zoom.toFixed(2);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(function (n) { last = n; frame(n); });
+
+  // ?art=1 loads the art agents' sheets LATE (after the engine is running) plus an entry whose image is missing,
+  // to prove late queueing, priority override and the fallback to the next entry when a load fails
+  if (Q.get('art') === '1') setTimeout(function () {
+    SQ.artQueue.push({ id: 'enemy.cub', src: 'assets/orange-squad/does-not-exist.png', cell: [256, 256], anchor: [128, 240], drawHeight: 90, priority: 50 });
+    ['heroes', 'invaders', 'world'].forEach(function (n) { var sc = document.createElement('script'); sc.src = '../art/' + n + '.js'; document.body.appendChild(sc); });
+  }, 500);
+
+  // in-browser sanity pass for shot.sh
+  setTimeout(function () {
+    var ids = Object.keys(iso.art.entries), status = {};
+    ids.forEach(function (id) { var e = iso.art.get(id); status[id] = e ? (e.builtin ? 'builtin:' : 'queued:') + e.status : 'none'; });
+    document.getElementById('sq-selftest').textContent = JSON.stringify({ ok: true, W: iso.W, H: iso.H, pixelScale: iso.pixelScale, stats: iso.stats, art: status });
+  }, Q.get('art') === '1' ? 2600 : 1800);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="description" content="Orange Squad: team up as Capy and Sparkle, splat the cheetah invaders with oranges and guard the Snack Palace.">
+  <meta name="theme-color" content="#3f7f3a">
+  <title>Orange Squad — Capycorn Arcade</title>
+  <style>html, body { margin: 0; height: 100%; overflow: hidden; background: #2f5a2c; touch-action: none; } #sq-canvas { display: block; touch-action: none; }</style>
+  <link rel="stylesheet" href="orange-squad/ui.css">
+</head>
+<body>
+  <canvas id="sq-canvas"></canvas>
+  <div id="sq-ui"></div>
+  <a class="home" href="index.html">← Arcade</a>
+  <pre id="sq-selftest"></pre>
+
+  <!-- simulation core (DOM-free) -->
+  <script src="orange-squad/core.js"></script>
+  <script src="orange-squad/map.js"></script>
+  <script src="orange-squad/sim.js"></script>
+  <!-- content lanes (register only) -->
+  <script src="orange-squad/heroes.js"></script>
+  <script src="orange-squad/enemies.js"></script>
+  <script src="orange-squad/allies.js"></script>
+  <script src="orange-squad/maps.js"></script>
+  <script src="orange-squad/missions.js"></script>
+  <script src="orange-squad/bot.js"></script>
+  <!-- art (queue-only data) -->
+  <script src="orange-squad/art/heroes.js"></script>
+  <script src="orange-squad/art/invaders.js"></script>
+  <script src="orange-squad/art/world.js"></script>
+  <!-- drawing -->
+  <script src="orange-squad/iso.js"></script>
+  <script src="orange-squad/terrain.js"></script>
+  <script src="orange-squad/fx.js"></script>
+  <script src="orange-squad/render.js"></script>
+  <!-- interface, sound, main loop -->
+  <script src="orange-squad/input.js"></script>
+  <script src="orange-squad/audio.js"></script>
+  <script src="orange-squad/ui.js"></script>
+  <script src="orange-squad/game.js"></script>
+</body>
+</html>

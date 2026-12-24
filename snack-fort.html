@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="description" content="Snack Fort: build a squishy clay house by day, then watch sneaky cheetahs bounce, splash and nap their way through it at night.">
+  <meta name="theme-color" content="#2d1955">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Snack Fort — Capycorn Arcade</title>
+  <link rel="stylesheet" href="snack-fort/ui.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #9fd8f5; overscroll-behavior: none; font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #sf-stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+    #sf-gl, #sf-hud { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+    #sf-hud { pointer-events: none; }
+    #sf-ui { position: absolute; inset: 0; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <div id="sf-stage"><canvas id="sf-gl"></canvas><canvas id="sf-hud"></canvas><div id="sf-ui"></div></div>
+  <script src="snack-fort/core.js"></script>
+  <script src="snack-fort/grid.js"></script>
+  <script src="snack-fort/nav.js"></script>
+  <script src="snack-fort/build.js"></script>
+  <script src="snack-fort/sim.js"></script>
+  <script src="snack-fort/progress.js"></script>
+  <script src="snack-fort/dev/forts.js"></script>
+  <script src="snack-rally/gl.js"></script>
+  <script src="snack-fort/mesh.js"></script>
+  <script src="snack-fort/models.js"></script>
+  <script src="snack-fort/render.js"></script>
+  <script src="snack-fort/audio.js"></script>
+  <script src="snack-fort/input.js"></script>
+  <script src="snack-fort/ui.js"></script>
+  <script src="snack-fort/game.js"></script>
+</body>
+</html>

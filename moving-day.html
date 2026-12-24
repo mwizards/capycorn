@@ -1,0 +1,1150 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5eddb">
+  <title>Moving Day · Capycorn Arcade</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --paper: #f5eddb;
+      --card: #fff8e9;
+      --ink: #322c23;
+      --muted: #685a48;
+      --border: #d7c6a9;
+      --green: #245747;
+      --blue: #265a73;
+      --red: #943d31;
+      --gold: #f1ce7b;
+      font-family: system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--paper); color: var(--ink); }
+    main { width: min(1110px, 100%); margin: auto; padding: 18px 24px 24px; }
+    nav { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+    nav a, .location { color: var(--green); font-size: .79rem; font-weight: 750; text-decoration: none; }
+    nav a:hover { text-decoration: underline; }
+    .location { letter-spacing: .13em; text-transform: uppercase; }
+    .location::before { content: ''; display: inline-block; vertical-align: 2px; width: 7px; height: 7px; border-radius: 50%; background: #ad503a; margin-right: 7px; }
+    header { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin: 23px 0 17px; }
+    h1 { font: 800 clamp(3rem, 8vw, 5.2rem)/.87 Georgia, serif; letter-spacing: -.077em; margin: 0; }
+    header p { margin: 11px 0 0; color: var(--muted); font-size: .96rem; line-height: 1.4; }
+    .job { align-self: flex-end; border: 1px solid var(--border); border-radius: 100px; padding: 7px 12px; color: var(--green); font-size: .73rem; font-weight: 800; white-space: nowrap; }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 278px; align-items: start; gap: 16px; }
+    .scene { border-radius: 15px; border: 1px solid #265848; background: #276d64; isolation: isolate; overflow: hidden; box-shadow: 0 4px #d4c3a6; }
+    .board { position: relative; aspect-ratio: 11/9; }
+    canvas { display: block; width: 100%; height: auto; }
+    .tiles { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(11, 1fr); grid-template-rows: repeat(9, 1fr); }
+    .tile { appearance: none; border: 0; background: transparent; padding: 0; cursor: pointer; min-width: 0; color: #fffbe8; position: relative; touch-action: manipulation; }
+    .tile.floor:hover::before, .tile.floor:focus-visible::before { content: ''; position: absolute; inset: 12%; border: 2px dashed #fff8d5; border-radius: 9px; background: #fff5c633; }
+    .tile.action { display: grid; place-items: center; z-index: 1; }
+    .tile.action span { pointer-events: none; display: grid; place-items: center; width: 75%; aspect-ratio: 1; max-width: 46px; border: 2px solid #fff4d9; border-radius: 50%; box-shadow: 0 2px 0 #28241575; font: 850 clamp(1.02rem, 3.25vw, 1.9rem)/1 system-ui, sans-serif; background: #164c3f; }
+    .tile.action.turn span { background: #644625; }
+    .tile.action.blocked span { background: #9d392e; }
+    .tile.action:hover span { filter: brightness(1.2); }
+    .tile:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid #183b31; outline-offset: 3px; z-index: 2; }
+    .tile:focus-visible { outline-color: #fff8d5; outline-offset: -3px; border-radius: 7px; }
+    .legend { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 9px 13px; font-size: .72rem; color: #f2e8c9; background: #24574e; }
+    .legend > span { display: inline-flex; align-items: center; gap: 5px; }
+    .legend strong { color: #fff0bf; }
+    .legend .pin { width: 11px; height: 11px; border: 2px solid #f1cd77; border-radius: 50%; }
+    .legend .outline { width: 15px; height: 9px; border: 1px dashed #fff0bf; border-radius: 2px; }
+    aside { display: grid; gap: 12px; }
+    .panel { padding: 15px; border: 1px solid var(--border); background: var(--card); border-radius: 14px; }
+    .eyebrow { color: var(--green); font-size: .67rem; text-transform: uppercase; font-weight: 850; letter-spacing: .11em; }
+    h2 { font: 750 1.55rem/1.05 Georgia, serif; margin: 5px 0 0; letter-spacing: -.025em; }
+    .status { margin: 8px 0 0; min-height: 2.8em; color: var(--muted); font-size: .83rem; line-height: 1.35; }
+    .crew { display: grid; gap: 7px; margin: 12px 0 0; }
+    .mover { display: flex; align-items: center; text-align: left; gap: 8px; background: #f9f0de; border: 1px solid #e0d1b4; border-radius: 8px; padding: 6px 8px; color: var(--ink); font: inherit; cursor: pointer; }
+    .mover:hover { border-color: var(--green); }
+    .mover[aria-pressed=true] { border-color: var(--green); background: #e6ecdc; box-shadow: inset 0 0 0 1px var(--green); }
+    .mover strong { font-size: .88rem; }
+    .mover small { display: block; color: var(--muted); font-size: .72rem; }
+    .mover .portrait { flex: 0 0 35px; width: 35px; height: 35px; border: 1px solid #cbb596; border-radius: 50%; background: #ecd6ad; }
+    .mover .selected { margin-left: auto; width: 8px; height: 8px; border-radius: 50%; background: var(--green); visibility: hidden; }
+    .mover[aria-pressed=true] .selected { visibility: visible; }
+    .actions { display: flex; gap: 6px; margin-top: 11px; }
+    .actions button { appearance: none; background: var(--gold); border: 1px solid #a87d45; border-radius: 8px; padding: 7px 9px; color: var(--ink); font: 750 .76rem/1.3 system-ui, sans-serif; cursor: pointer; min-height: 36px; }
+    .actions button:hover { filter: brightness(1.04); }
+    .actions button:disabled { opacity: .48; cursor: default; }
+    #undo, #restart { background: #f9eed9; }
+    .instructions h2 { font-size: 1.32rem; margin: 0 0 8px; }
+    .instructions p { margin: 0 0 7px; color: var(--muted); font-size: .78rem; line-height: 1.42; }
+    .shortcuts { display: grid; grid-template-columns: max-content auto; gap: 5px 7px; align-items: center; margin: 9px 0 0; color: var(--muted); font-size: .73rem; }
+    .shortcuts dd, .shortcuts dt { margin: 0; }
+    kbd { display: inline-block; min-width: 17px; padding: 0 3px; font: 700 .66rem/1.45 system-ui, sans-serif; text-align: center; border: 1px solid #dac9a7; border-radius: 4px; background: #f7ead0; color: var(--ink); }
+    body { background: radial-gradient(ellipse at 18% 0, #fff4d9, transparent 56%), linear-gradient(135deg, #f7e8ce, #dcebe4); min-height: 100vh; }
+    .panel { background: linear-gradient(155deg, #fffcf0, #fff4df); box-shadow: inset 0 1px white, 0 5px 16px #67452311; }
+    .mover .portrait { background: radial-gradient(circle at 30% 25%, #fff8cc, #deac73); }
+    .mobile-guide { display: none; }
+    @media (max-width: 820px) {
+      main { padding-inline: 14px; }
+      .layout { grid-template-columns: minmax(0, 1fr) 223px; gap: 11px; }
+      .panel { padding: 11px; }
+    }
+    @media (max-width: 670px) {
+      main { padding: 12px 9px 18px; }
+      nav { padding: 0 3px 8px; }
+      nav a, .location { font-size: .67rem; }
+      header { margin: 12px 3px 10px; align-items: center; }
+      h1 { font-size: clamp(2.4rem, 9.5vw, 3.7rem); }
+      header p { margin-top: 5px; font-size: .78rem; }
+      .job { padding: 4px 7px; font-size: .62rem; }
+      .layout { grid-template-columns: minmax(0, 1fr); gap: 9px; }
+      .scene { border-radius: 11px; box-shadow: 0 2px #d4c3a6; }
+      .legend { font-size: .61rem; padding: 6px 8px; }
+      aside { gap: 8px; }
+      .panel { padding: 9px 10px; border-radius: 10px; }
+      .eyebrow { display: none; }
+      h2 { font-size: 1.16rem; margin-top: 0; }
+      .status { font-size: .73rem; min-height: 1.4em; margin-top: 3px; }
+      .crew { grid-template-columns: 1fr 1fr; margin-top: 7px; }
+      .mover { padding: 4px 5px; gap: 5px; }
+      .mover .portrait { width: 28px; height: 28px; flex-basis: 28px; }
+      .mover strong { font-size: .78rem; }
+      .mover small { font-size: .64rem; }
+      .actions { margin-top: 7px; }
+      .actions button { min-height: 34px; }
+      .instructions { padding-block: 7px; }
+      .instructions h2, .instructions .walk-guide, .shortcuts { display: none; }
+      .instructions .mobile-guide { display: block; margin: 0; font-size: .69rem; }
+    }
+    @media (max-width: 360px) {
+      header .job, .location { display: none; }
+      .tile.action span { width: 85%; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <nav>
+      <a href="index.html">← Capycorn Arcade</a>
+      <span class="location">Harbor District</span>
+    </nav>
+    <header>
+      <div>
+        <h1>Moving Day</h1>
+        <p>Get the couch onto the ferry, cushion and all.</p>
+      </div>
+      <span class="job">Job 01 · Couch delivery</span>
+    </header>
+
+    <div class="layout">
+      <section class="scene" aria-label="Puzzle board">
+        <div class="board">
+          <canvas id="scene" width="704" height="576" aria-hidden="true"></canvas>
+          <div class="tiles" id="tiles" aria-label="Furniture shop, dock and ferry"></div>
+        </div>
+        <div class="legend">
+          <span><i class="pin" aria-hidden="true"></i> Brass turntable</span>
+          <span><i class="outline" aria-hidden="true"></i> Ferry outline</span>
+          <span><strong id="move-count">0 moves</strong></span>
+        </div>
+      </section>
+
+      <aside aria-label="Delivery controls">
+        <section class="panel">
+          <span class="eyebrow">On the job</span>
+          <h2 id="status-title">Momo is up</h2>
+          <p class="status" id="status" role="status">Push the couch from its short end.</p>
+          <div class="crew">
+            <button type="button" class="mover" id="momo" aria-pressed="true">
+              <canvas class="portrait" data-portrait="momo" width="80" height="80" aria-hidden="true"></canvas>
+              <span><strong>Momo</strong><small>Pushes the couch</small></span><i class="selected" aria-hidden="true"></i>
+            </button>
+            <button type="button" class="mover" id="pip" aria-pressed="false">
+              <canvas class="portrait" data-portrait="pip" width="80" height="80" aria-hidden="true"></canvas>
+              <span><strong>Pip</strong><small>Works the turntables</small></span><i class="selected" aria-hidden="true"></i>
+            </button>
+          </div>
+          <div class="actions">
+            <button type="button" id="switch-mover">⇄ Switch</button>
+            <button type="button" id="undo" disabled>↶ Undo</button>
+            <button type="button" id="restart">↻ Restart</button>
+          </div>
+        </section>
+
+        <section class="panel instructions">
+          <h2>How to move</h2>
+          <p class="walk-guide">Tap a floor tile to walk. Tap the arrow at a couch end to push.</p>
+          <p class="walk-guide">Once a couch foot is on brass, bring Pip beside the pin and tap a turn arrow.</p>
+          <p class="mobile-guide">Tap the floor to walk. Tap an arrow to push or turn the couch.</p>
+          <dl class="shortcuts">
+            <dt><kbd>←</kbd> <kbd>↑</kbd> <kbd>↓</kbd> <kbd>→</kbd></dt><dd>Walk or push</dd>
+            <dt><kbd>Space</kbd></dt><dd>Switch mover</dd>
+            <dt><kbd>Q</kbd> <kbd>E</kbd></dt><dd>Turn left or right</dd>
+            <dt><kbd>Z</kbd></dt><dd>Undo</dd>
+          </dl>
+        </section>
+      </aside>
+    </div>
+  </main>
+
+  <script>
+    const board = [
+      '###########',
+      '#.........#',
+      '#.........#',
+      '#...o.....#',
+      '###..###.##',
+      '###...##.##',
+      '###.o...FF#',
+      '###.......#',
+      '###########'
+    ];
+    const size = 64;
+    const width = board[0].length * size;
+    const height = board.length * size;
+    const canvas = document.querySelector('#scene');
+    const overlay = document.querySelector('#tiles');
+    const scene = canvas.getContext('2d');
+    const artwork = document.createElement('canvas');
+    artwork.width = width;
+    artwork.height = height;
+    const background = artwork.getContext('2d');
+    const ferryArtwork = document.createElement('canvas');
+    ferryArtwork.width = width;
+    ferryArtwork.height = height;
+    const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+    const buttons = new Map();
+    const history = [];
+    const directions = {
+      north: [0, -1], east: [1, 0], south: [0, 1], west: [-1, 0]
+    };
+    const arrows = { north: '↑', east: '→', south: '↓', west: '←' };
+    const movers = ['momo', 'pip'];
+    const ferryCells = [[8, 6], [9, 6]];
+    const turntables = [[4, 3], [4, 6]];
+    const startStatus = 'Push the couch from its short end.';
+    let state = initialState();
+    let animation;
+    let feedback;
+    let departure;
+    let frame;
+
+    function initialState() {
+      return {
+        momo: [1, 3], pip: [6, 2], couch: [[2, 3], [3, 3]], selected: 'momo', moves: 0, won: false
+      };
+    }
+
+    const same = (a, b) => a[0] === b[0] && a[1] === b[1];
+    const add = (a, b) => [a[0] + b[0], a[1] + b[1]];
+    const subtract = (a, b) => [a[0] - b[0], a[1] - b[1]];
+    const key = ([x, y]) => x + ',' + y;
+    const center = ([x, y]) => [(x + .5) * size, (y + .5) * size];
+    const distance = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+    const walkable = ([x, y]) => board[y]?.[x] !== undefined && board[y][x] !== '#';
+
+    function occupied(cell, ignoreMover) {
+      return movers.some(mover => mover !== ignoreMover && same(state[mover], cell)) ||
+        state.couch.some(foot => same(foot, cell));
+    }
+
+    function pathBetween(start, destination, actor = state.selected) {
+      const paths = [[start]];
+      const visited = new Set([key(start)]);
+      for (let i = 0; i < paths.length; i++) {
+        const path = paths[i];
+        const last = path[path.length - 1];
+        if (same(last, destination)) return path;
+        for (const direction of Object.values(directions)) {
+          const next = add(last, direction);
+          const id = key(next);
+          if (!visited.has(id) && walkable(next) && !occupied(next, actor)) {
+            visited.add(id);
+            paths.push([...path, next]);
+          }
+        }
+      }
+      return [];
+    }
+
+    function onPin() {
+      return state.couch.find(foot => turntables.some(pin => same(foot, pin)));
+    }
+
+    function canUsePin() {
+      const pin = onPin();
+      return pin && distance(pin, state.pip) === 1;
+    }
+
+    function turnOption(direction) {
+      const pin = onPin();
+      if (!pin || !canUsePin()) return null;
+
+      const endIndex = same(state.couch[0], pin) ? 1 : 0;
+      const end = state.couch[endIndex];
+      const offset = subtract(end, pin);
+      const rotated = direction === 'clockwise' ? [-offset[1], offset[0]] : [offset[1], -offset[0]];
+      const target = add(pin, rotated);
+      const sweep = add(end, rotated);
+      const blocks = [target, sweep].filter(cell => !walkable(cell) || occupied(cell));
+      return { direction, pin, endIndex, target, sweep, blocks };
+    }
+
+    function pushOption(direction) {
+      const vector = directions[direction];
+      const end = add(state.momo, vector);
+      if (!state.couch.some(foot => same(foot, end))) return null;
+
+      const other = state.couch.find(foot => !same(foot, end));
+      if (!same(add(end, vector), other)) return { end, broadside: true, direction };
+
+      const leading = add(other, vector);
+      return { end, leading, direction, blocked: !walkable(leading) || occupied(leading) };
+    }
+
+    function defaultStatus() {
+      if (state.won) return 'Both movers aboard. Next stop, the other shore!';
+      if (state.selected === 'pip') {
+        if (canUsePin()) return 'Choose which way to swing the free end.';
+        if (onPin()) return 'Walk Pip beside the brass pin under the couch foot.';
+        return 'Pip can turn the couch once a foot reaches brass.';
+      }
+      if (onPin()) return 'A couch foot is on brass. Pip can swing the other end.';
+      return startStatus;
+    }
+
+    function setStatus(message = defaultStatus()) {
+      document.querySelector('#status-title').textContent = state.won
+        ? 'Couch delivered!'
+        : (state.selected === 'momo' ? 'Momo is up' : 'Pip is up');
+      document.querySelector('#status').textContent = message;
+    }
+
+    function save() {
+      history.push(state);
+    }
+
+    function commit(changes, motion) {
+      save();
+      state = { ...state, ...changes, moves: state.moves + 1 };
+      state.won = ferryCells.every(cell => state.couch.some(foot => same(foot, cell)));
+      feedback = null;
+      animation = motion && { ...motion, started: performance.now() };
+      if (state.won) {
+        const routes = Object.fromEntries(movers.map((mover, index) => {
+          const destination = [9 - index, 7];
+          const route = pathBetween(state[mover], destination, mover);
+          return [mover, route.length > 1 ? route : [state[mover], destination]];
+        }));
+        departure = { started: performance.now(), routes };
+      }
+      sync();
+    }
+
+    function select(mover) {
+      if (state.won || mover === state.selected) return;
+      save();
+      state = { ...state, selected: mover };
+      feedback = null;
+      sync();
+    }
+
+    function undo() {
+      if (!history.length) return;
+      state = history.pop();
+      animation = feedback = departure = null;
+      sync('Last action undone. ' + defaultStatus());
+    }
+
+    function restart() {
+      state = initialState();
+      history.length = 0;
+      animation = feedback = departure = null;
+      sync();
+    }
+
+    function fail(message, cells = [], pose) {
+      feedback = { cells, pose, started: performance.now() };
+      setStatus(message);
+      requestDraw();
+    }
+
+    function keyboardWalk(direction) {
+      if (state.won) return;
+      if (state.selected === 'momo' && pushOption(direction)) {
+        push(direction);
+        return;
+      }
+      const actor = state.selected;
+      const destination = add(state[actor], directions[direction]);
+      if (!walkable(destination) || occupied(destination, actor)) {
+        fail('That way is blocked.', [destination]);
+        return;
+      }
+      commit({ [actor]: destination }, {
+        actor, route: [state[actor], destination], duration: 125
+      });
+    }
+
+    function tapWalk(destination) {
+      if (state.won || same(state[state.selected], destination)) return;
+      const actor = state.selected;
+      const route = pathBetween(state[actor], destination);
+      if (!route.length) {
+        fail('There’s no clear walking path to that tile.', [destination]);
+        return;
+      }
+      commit({ [actor]: destination }, {
+        actor, route, duration: Math.min(560, (route.length - 1) * 90)
+      });
+    }
+
+    function push(direction) {
+      if (state.won || state.selected !== 'momo') return;
+      const option = pushOption(direction);
+      if (!option) return;
+      if (option.broadside) {
+        fail('Momo needs to push from a short end.', [option.end], direction);
+        return;
+      }
+      if (option.blocked) {
+        fail('Something is blocking the leading couch foot.', [option.leading], direction);
+        return;
+      }
+      const couch = state.couch.map(foot => add(foot, directions[direction]));
+      commit({ momo: option.end, couch }, {
+        actor: 'momo', route: [state.momo, option.end], duration: 245,
+        couchFrom: state.couch, direction
+      });
+    }
+
+    function turn(direction) {
+      if (state.won) return;
+      if (state.selected !== 'pip' || !canUsePin()) {
+        fail('Bring Pip beside a turntable with a couch foot on it.');
+        return;
+      }
+      const option = turnOption(direction);
+      if (option.blocks.length) {
+        fail('The couch needs both its landing tile and the corner clear.', option.blocks, 'brace');
+        return;
+      }
+      const couch = state.couch.slice();
+      couch[option.endIndex] = option.target;
+      commit({ couch }, {
+        actor: 'pip', duration: 375, couchFrom: state.couch, ...option
+      });
+    }
+
+    function buildOverlay() {
+      for (let y = 0; y < board.length; y++) {
+        for (let x = 0; x < board[y].length; x++) {
+          const cell = [x, y];
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.dataset.cell = key(cell);
+          button.addEventListener('click', () => {
+            const { action, direction } = button.dataset;
+            if (action === 'push') push(direction);
+            else if (action === 'turn') turn(direction);
+            else if (action === 'select') select(direction);
+            else tapWalk(cell);
+          });
+          buttons.set(key(cell), button);
+          overlay.append(button);
+        }
+      }
+    }
+
+    function actionTile(cell, action, direction, glyph, blocked) {
+      const button = buttons.get(key(cell));
+      if (!button) return;
+      button.dataset.action = action;
+      button.dataset.direction = direction;
+      button.className = 'tile action ' + action + (blocked ? ' blocked' : '');
+      button.disabled = false;
+      button.removeAttribute('aria-hidden');
+      button.setAttribute('aria-label', (action === 'turn' ? 'Turn ' : 'Push ') +
+        direction + (blocked ? ' (blocked)' : ''));
+      const label = document.createElement('span');
+      label.textContent = glyph;
+      label.setAttribute('aria-hidden', 'true');
+      button.replaceChildren(label);
+    }
+
+    function sync(message) {
+      for (const [id, button] of buttons) {
+        const cell = id.split(',').map(Number);
+        const actor = movers.find(mover => same(state[mover], cell));
+        const active = !state.won && walkable(cell) && (!occupied(cell) || actor);
+        button.className = 'tile' + (active ? ' floor' : '');
+        button.disabled = !active;
+        button.replaceChildren();
+        delete button.dataset.action;
+        delete button.dataset.direction;
+        if (active) {
+          button.removeAttribute('aria-hidden');
+          button.setAttribute('aria-label', actor ? 'Select ' + actor : 'Walk to ' + id);
+          if (actor) {
+            button.dataset.action = 'select';
+            button.dataset.direction = actor;
+          }
+        } else {
+          button.setAttribute('aria-hidden', 'true');
+          button.removeAttribute('aria-label');
+        }
+      }
+
+      if (!state.won && state.selected === 'momo') {
+        for (const direction of Object.keys(directions)) {
+          const option = pushOption(direction);
+          if (option && !option.broadside) {
+            actionTile(option.end, 'push', direction, arrows[direction], option.blocked);
+          }
+        }
+      }
+      if (!state.won && state.selected === 'pip' && canUsePin()) {
+        for (const [direction, glyph] of [['counterclockwise', '↶'], ['clockwise', '↷']]) {
+          const option = turnOption(direction);
+          actionTile(option.target, 'turn', direction, glyph, option.blocks.length > 0);
+        }
+      }
+
+      for (const mover of movers) {
+        const button = document.getElementById(mover);
+        button.setAttribute('aria-pressed', String(mover === state.selected));
+        button.disabled = state.won;
+      }
+      document.querySelector('#move-count').textContent = state.moves +
+        (state.moves === 1 ? ' move' : ' moves');
+      document.querySelector('#switch-mover').disabled = state.won;
+      document.querySelector('#undo').disabled = !history.length;
+      setStatus(message);
+      requestDraw();
+    }
+
+    function switchMover() {
+      select(state.selected === 'momo' ? 'pip' : 'momo');
+    }
+
+    window.addEventListener('keydown', event => {
+      if (event.altKey || event.ctrlKey || event.metaKey) return;
+      const input = event.key.toLowerCase();
+      const direction = { arrowup: 'north', arrowright: 'east', arrowdown: 'south', arrowleft: 'west' }[input];
+      if (direction) {
+        event.preventDefault();
+        keyboardWalk(direction);
+      } else if ([' ', 'q', 'e', 'z'].includes(input)) {
+        event.preventDefault();
+        if (event.repeat) return;
+        if (input === ' ') switchMover();
+        else if (input === 'z') undo();
+        else turn(input === 'q' ? 'counterclockwise' : 'clockwise');
+      }
+    });
+
+    document.querySelector('#momo').onclick = () => select('momo');
+    document.querySelector('#pip').onclick = () => select('pip');
+    document.querySelector('#switch-mover').onclick = switchMover;
+    document.querySelector('#undo').onclick = undo;
+    document.querySelector('#restart').onclick = restart;
+
+    function shape(ctx, fill, stroke, weight, trace) {
+      ctx.beginPath();
+      trace(ctx);
+      if (fill) {
+        ctx.fillStyle = fill;
+        ctx.fill();
+      }
+      if (stroke) {
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = weight;
+        ctx.stroke();
+      }
+    }
+
+    function round(ctx, x, y, w, h, radius, fill, stroke, weight = 1) {
+      shape(ctx, fill, stroke, weight, path => path.roundRect(x, y, w, h, radius));
+    }
+
+    function ellipse(ctx, x, y, rx, ry, fill, stroke, weight = 1) {
+      shape(ctx, fill, stroke, weight, path => path.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2));
+    }
+
+    function line(ctx, color, weight, ...points) {
+      shape(ctx, null, color, weight, path => {
+        path.moveTo(...points[0]);
+        for (const point of points.slice(1)) path.lineTo(...point);
+      });
+    }
+
+    function polygon(ctx, points, fill, stroke, weight = 1) {
+      shape(ctx, fill, stroke, weight, path => {
+        path.moveTo(...points[0]);
+        for (const point of points.slice(1)) path.lineTo(...point);
+        path.closePath();
+      });
+    }
+
+    function label(ctx, content, x, y, color, font) {
+      ctx.fillStyle = color;
+      ctx.font = font;
+      ctx.fillText(content, x, y);
+    }
+
+    function randomSequence(seed) {
+      return () => {
+        seed = (seed * 16807) % 2147483647;
+        return seed / 2147483647;
+      };
+    }
+
+    function floorCell(ctx, x, y, inside, random) {
+      const px = x * size;
+      const py = y * size;
+      const colors = inside ? ['#d6a473', '#dbaa79', '#dcac7b', '#d4a675'] :
+        ['#a18161', '#af8e6e', '#ac8c6b', '#a88a6b'];
+      ctx.fillStyle = '#795e46';
+      ctx.fillRect(px - 1, py - 1, size + 2, size + 2);
+      ctx.fillStyle = colors[Math.floor(random() * colors.length)];
+      ctx.fillRect(px, py, size, size);
+      for (let plank = 0; plank < 4; plank++) {
+        const seam = py + 1 + plank * 16;
+        line(ctx, inside ? '#a67450' : '#765f4b', .8, [px + 1, seam], [px + size - 1, seam]);
+        line(ctx, inside ? '#edc495' : '#b79a7f', 1, [px + 2, seam + 2], [px + size - 2, seam + 2]);
+        ellipse(ctx, px + 4, seam + 7, .8, .8, '#664f3c');
+        ellipse(ctx, px + size - 5, seam + 7, .8, .8, '#664f3c');
+        for (let grain = 0; grain < 2; grain++) {
+          const start = px + 9 + random() * 36;
+          const yy = seam + 5 + random() * 9;
+          line(ctx, '#6d4b333d', .6, [start, yy], [Math.min(px + 59, start + 5 + random() * 18), yy]);
+        }
+      }
+      if (!inside) {
+        const sheen = ctx.createLinearGradient(px, py, px + size, py + size / 2);
+        sheen.addColorStop(0, '#20495540');
+        sheen.addColorStop(.35, '#b8eee82e');
+        sheen.addColorStop(.4, '#e3fff646');
+        sheen.addColorStop(.62, '#aff2ef12');
+        sheen.addColorStop(1, '#28485724');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(px, py, size, size);
+      }
+      ctx.strokeStyle = inside ? '#67412359' : '#5e493e94';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px + .75, py + .75, size - 1.5, size - 1.5);
+    }
+
+    function pilaster(ctx, x, y) {
+      round(ctx, x - 6, y - 10, 14, 25, 4, '#433f35', '#302e28', 2);
+      round(ctx, x - 6, y - 10, 14, 12, 4, '#8a775a', '#463f31', 1);
+      ellipse(ctx, x + 1, y - 3, 4, 2, null, '#514f3d', .8);
+    }
+
+    function crate(ctx, x, y, s, color = '#b67b50') {
+      round(ctx, x + 2, y + 5, s, s, 2, '#4b3b3277');
+      round(ctx, x, y, s, s, 2, color, '#654b38', 1.5);
+      line(ctx, '#80583b', 1, [x + 4, y + 4], [x + s - 4, y + s - 4]);
+      line(ctx, '#80583b', 1, [x + s - 4, y + 4], [x + 4, y + s - 4]);
+      round(ctx, x + 4, y + 4, s - 8, s - 8, 1, null, '#eab28399', 1.5);
+    }
+
+    function plant(ctx, x, y, scale) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      ellipse(ctx, 3, 10, 15, 8, '#493d2968');
+      polygon(ctx, [[-11, 0], [11, 0], [7, 13], [-7, 13]], '#a66341', '#6a3d2c', 1.5);
+      ellipse(ctx, 0, 0, 11, 4, '#76472f');
+      for (const [px, py, angle, shade] of [
+        [-8, -8, .7, '#456b52'], [4, -11, -.45, '#527d59'], [-1, -14, .03, '#689263'],
+        [-8, -2, 1.04, '#5e8557'], [7, -4, -.95, '#547a54']
+      ]) {
+        ctx.save();
+        ctx.translate(px, py);
+        ctx.rotate(angle);
+        ellipse(ctx, 0, 0, 3.2, 8, shade, '#345741', .8);
+        ctx.restore();
+      }
+      ctx.restore();
+    }
+
+    function awning(ctx, x, y, strips, color) {
+      const w = strips * 18;
+      round(ctx, x + 3, y + 6, w, 41, 5, '#53332555');
+      for (let stripe = 0; stripe < strips; stripe++) {
+        const left = x + stripe * 18;
+        const shade = stripe % 2 ? '#f5dcad' : color;
+        polygon(ctx, [[left, y], [left + 18, y], [left + 18, y + 29], [left, y + 29]], shade);
+        shape(ctx, shade, '#77523a40', 1, path => {
+          path.moveTo(left, y + 26);
+          path.lineTo(left + 18, y + 26);
+          path.lineTo(left + 18, y + 32);
+          path.quadraticCurveTo(left + 9, y + 43, left, y + 32);
+          path.closePath();
+        });
+        line(ctx, '#3f2a241f', 1, [left + 3, y + 4], [left + 3, y + 25]);
+      }
+      line(ctx, '#563c2d', 2, [x, y], [x + w, y]);
+    }
+
+    function pinArt(ctx, cell, caught) {
+      const [x, y] = center(cell);
+      ellipse(ctx, x, y + 2, 22, 22, '#63463485');
+      ellipse(ctx, x, y, 21, 21, '#a3773b', '#603f27', 2);
+      const brass = ctx.createLinearGradient(x - 15, y - 15, x + 17, y + 17);
+      brass.addColorStop(0, '#aa6425');
+      brass.addColorStop(.33, '#ffde83');
+      brass.addColorStop(.43, '#fff4bd');
+      brass.addColorStop(.54, '#daa044');
+      brass.addColorStop(1, '#a86925');
+      ellipse(ctx, x, y, 17, 17, brass, '#eac986', 1.5);
+      ellipse(ctx, x, y, 12, 12, '#a77b46', '#8a633c', 1);
+      for (let index = 0; index < 8; index++) {
+        const angle = index * Math.PI / 4;
+        ellipse(ctx, x + Math.cos(angle) * 17, y + Math.sin(angle) * 17, 1.3, 1.3, '#69482b');
+      }
+      ellipse(ctx, x, y + 1, 5, 5, '#5c412a');
+      ellipse(ctx, x, y - 1, 3.8, 3.7, caught ? '#fff1aa' : '#e5c27b', '#7c542e', 1);
+    }
+
+    function buildBackground() {
+      const ctx = background;
+      const random = randomSequence(1905);
+      const water = ctx.createLinearGradient(0, 250, width, height);
+      water.addColorStop(0, '#367e8c');
+      water.addColorStop(.38, '#4bb7aa');
+      water.addColorStop(.62, '#298294');
+      water.addColorStop(1, '#154d65');
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 0, width, height);
+      for (let wave = 0; wave < 160; wave++) {
+        const x = random() * width;
+        const y = 176 + random() * 430;
+        const length = 4 + random() * 26;
+        line(ctx, wave % 6 ? '#b5d6c44a' : '#18495380', wave % 5 ? .7 : 1.5,
+          [x, y], [x + length * .35, y - 1.7], [x + length, y - 1.7]);
+      }
+
+      round(ctx, -10, -12, width + 20, 286, 6, '#2b4a4299');
+      round(ctx, -10, -12, width + 20, 269, 6, '#8b6550', '#62594a', 2);
+      const wall = ctx.createLinearGradient(0, 0, 0, 119);
+      wall.addColorStop(0, '#8b654c');
+      wall.addColorStop(1, '#af825e');
+      ctx.fillStyle = wall;
+      ctx.fillRect(0, 0, width, 126);
+      ctx.fillStyle = '#ad7a58';
+      ctx.fillRect(0, 61, 58, 194);
+      ctx.fillRect(650, 61, 54, 194);
+      for (let slat = 0; slat < width; slat += 24) {
+        line(ctx, '#63463255', 1, [slat, 0], [slat, 65]);
+      }
+      for (let y = 1; y < 8; y++) {
+        for (let x = 1; x < 10; x++) {
+          if (walkable([x, y]) && !(x >= 8 && y >= 6)) {
+            if (y >= 4) round(ctx, x * size - 5, y * size + 5, 73, 68, 3, '#28464472');
+            floorCell(ctx, x, y, y < 4, random);
+          }
+        }
+      }
+
+      round(ctx, 172, 12, 360, 43, 4, '#745036', '#573e31', 2);
+      round(ctx, 179, 17, 346, 31, 2, '#d4ac77', '#89613e', 1);
+      ctx.textAlign = 'center';
+      label(ctx, 'K U M Q U A T   F U R N I T U R E', 352, 36, '#49382b', 'bold 14px Georgia');
+      ctx.textAlign = 'left';
+      awning(ctx, -4, 13, 9, '#b85947');
+      awning(ctx, 545, 13, 9, '#729474');
+      for (const x of [154, 544]) {
+        line(ctx, '#5b4330', 2, [x, 7], [x, 40]);
+        ellipse(ctx, x, 45, 5, 5, '#e7bf74', '#745238', 1);
+      }
+      line(ctx, '#734f3c', 5, [62, 64], [641, 64]);
+      line(ctx, '#a77953', 2, [63, 61], [641, 61]);
+      line(ctx, '#6e4b38', 5, [62, 64], [62, 255]);
+      line(ctx, '#6e4b38', 5, [642, 64], [642, 255]);
+      line(ctx, '#70503b', 7, [4, 255], [192, 255]);
+      line(ctx, '#70503b', 7, [320, 255], [512, 255]);
+      line(ctx, '#70503b', 7, [576, 255], [700, 255]);
+
+      crate(ctx, 9, 69, 33);
+      crate(ctx, 20, 105, 27, '#9d6349');
+      crate(ctx, 663, 70, 29);
+      crate(ctx, 649, 106, 31, '#ab7252');
+      plant(ctx, 31, 170, 1.1);
+      plant(ctx, 673, 174, 1.14);
+      round(ctx, 15, 198, 36, 36, 3, '#c49b71', '#64442e', 2);
+      round(ctx, 19, 201, 28, 29, 2, '#e2c29a', '#8b5940');
+      line(ctx, '#9d734f', 1, [20, 225], [46, 206]);
+      round(ctx, 654, 207, 48, 30, 4, '#6b5b40', '#4b392f', 2);
+      round(ctx, 658, 210, 41, 22, 3, '#816e56', '#a68561');
+
+      const rug = [[80, 77], [153, 77], [153, 113], [80, 113]];
+      polygon(ctx, rug, '#b4765d', '#a06a4e', 1);
+      round(ctx, 86, 81, 61, 28, 4, null, '#e7bb8d', 1);
+      for (let fringe = 83; fringe < 154; fringe += 5) {
+        line(ctx, '#f2c69a', .8, [fringe, 74], [fringe, 78]);
+        line(ctx, '#efbc91', .8, [fringe, 111], [fringe, 116]);
+      }
+      polygon(ctx, [[104, 95], [116, 87], [128, 95], [116, 103]], '#d59372', '#825b47', 1);
+      for (const [x, y] of [[194, 262], [317, 261], [194, 382], [328, 381],
+        [382, 389], [447, 389], [506, 389], [512, 266], [574, 266], [194, 500],
+        [383, 503], [516, 503], [633, 503]]) {
+        pilaster(ctx, x, y);
+      }
+      round(ctx, 36, 343, 99, 38, 6, '#4f463c', '#38483d', 2);
+      round(ctx, 41, 347, 89, 29, 3, '#cbae7f', '#efe0b0', 1);
+      label(ctx, 'LOADING DOCK', 48, 363, '#4e4b37', 'bold 10px Georgia');
+      label(ctx, 'FERRY →', 60, 373, '#6d5840', 'bold 8px system-ui');
+
+      for (const [x, y, rotation] of [[80, 469, -.17], [596, 321, .1]]) {
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rotation);
+        ellipse(ctx, 5, 15, 23, 12, '#1d505047');
+        ellipse(ctx, 0, 10, 22, 12, '#644934', '#383e34', 2);
+        ellipse(ctx, 0, 4, 21, 11, '#9e744f', '#493e31', 2);
+        ellipse(ctx, 0, 3, 15, 7, '#7f6449', '#b08a5d', 1.4);
+        line(ctx, '#674b35', 1, [-15, 3], [15, 3]);
+        ctx.restore();
+      }
+
+      for (const [x, y, rx, ry] of [[223, 306, 13, 4], [280, 339, 17, 6], [232, 482, 16, 5],
+        [350, 470, 21, 6], [441, 438, 14, 4], [535, 336, 11, 4], [538, 377, 13, 4]]) {
+        ellipse(ctx, x, y, rx, ry, '#b7c5aa66', '#526e6370', .8);
+        line(ctx, '#e0ead36c', .75, [x - rx * .6, y], [x + rx * .42, y - 1]);
+      }
+
+      for (const pin of turntables) pinArt(ctx, pin, false);
+    }
+
+    function drawFerry(ctx, shift) {
+      if (shift) {
+        for (let index = 1; index < 12; index++) {
+          const x = 478 + shift - index * 12;
+          const spread = index * 3;
+          line(ctx, '#d8efe0a0', 2, [x, 450 - spread], [x - 14, 450 - spread]);
+          line(ctx, '#d8efe0a0', 2, [x, 450 + spread], [x - 14, 450 + spread]);
+        }
+      } else {
+        shape(ctx, null, '#625242', 5, path => {
+          path.moveTo(449, 390);
+          path.quadraticCurveTo(470, 396, 486, 406);
+          path.moveTo(515, 510);
+          path.quadraticCurveTo(524, 519, 548, 496);
+        });
+        shape(ctx, null, '#ccae79', 2, path => {
+          path.moveTo(449, 390);
+          path.quadraticCurveTo(470, 396, 486, 406);
+          path.moveTo(515, 510);
+          path.quadraticCurveTo(524, 519, 548, 496);
+        });
+      }
+      ctx.drawImage(ferryArtwork, shift, 0);
+    }
+
+    function buildFerry(ctx) {
+      shape(ctx, '#194b50', null, 0, path => {
+        path.moveTo(484, 373);
+        path.lineTo(643, 373);
+        path.quadraticCurveTo(684, 376, 704, 453);
+        path.quadraticCurveTo(689, 509, 646, 524);
+        path.lineTo(490, 524);
+        path.quadraticCurveTo(468, 517, 472, 501);
+        path.lineTo(472, 394);
+        path.quadraticCurveTo(472, 380, 484, 373);
+      });
+      shape(ctx, '#e4ce9c', '#473c32', 3, path => {
+        path.moveTo(483, 370);
+        path.lineTo(641, 370);
+        path.quadraticCurveTo(681, 368, 700, 448);
+        path.quadraticCurveTo(684, 500, 641, 520);
+        path.lineTo(490, 520);
+        path.quadraticCurveTo(472, 517, 472, 499);
+        path.lineTo(472, 393);
+        path.quadraticCurveTo(472, 374, 483, 370);
+        path.closePath();
+      });
+      round(ctx, 482, 383, 169, 129, 9, '#72664e', '#694a38', 2);
+      const random = randomSequence(405);
+      for (const y of [6, 7]) for (const x of [8, 9]) floorCell(ctx, x, y, false, random);
+      round(ctx, 476, 384, 36, 126, 4, '#a7835b', '#513d30', 1.5);
+      for (let y = 400; y < 512; y += 16) line(ctx, '#78593d', 1, [478, y], [509, y]);
+
+      ctx.save();
+      ctx.setLineDash([6, 5]);
+      round(ctx, 516, 395, 120, 41, [8, 8, 6, 6], '#e9d8a82b', '#fff0bd', 2.4);
+      line(ctx, '#fff0bd', 1.1, [576, 398], [576, 433]);
+      ctx.restore();
+      label(ctx, 'COUCH', 553, 422, '#fff1c8', '800 13px system-ui');
+
+      shape(ctx, '#ba795c', '#7a493a', 2, path => {
+        path.moveTo(644, 382);
+        path.quadraticCurveTo(678, 390, 689, 447);
+        path.quadraticCurveTo(676, 477, 645, 497);
+        path.lineTo(645, 382);
+        path.closePath();
+      });
+      round(ctx, 645, 407, 26, 77, 7, '#53665e', '#3f4f46', 2);
+      round(ctx, 648, 417, 20, 18, 5, '#a0b7a3', '#394f42', 1.2);
+      round(ctx, 648, 451, 20, 18, 5, '#9bb6a5', '#394f42', 1.2);
+      line(ctx, '#d3dac3', 1.5, [650, 423], [663, 420]);
+      line(ctx, '#d3dac3', 1.5, [650, 458], [663, 454]);
+      for (const [x, y] of [[484, 380], [484, 507], [636, 380], [636, 510], [681, 436]]) {
+        ellipse(ctx, x, y, 5.2, 5.2, '#74664c', '#433c32', 1.4);
+        ellipse(ctx, x - 1, y - 1, 2.8, 2.8, '#ecd4a0');
+      }
+      label(ctx, 'KUMQUAT FERRY', 532, 501, '#f5e2b4', 'bold 9px system-ui');
+    }
+
+    const crewArt = {};
+    function capy(ctx, x, y, mover, config = {}) {
+      const { facing = 1, lean = 0, lift = 0, brace = false, picked = false, scale = 1 } = config;
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(scale, scale);
+      if (picked) {
+        round(ctx, -28, -27, 56, 55, 10, '#fff3bf36', '#fff2bb', 2);
+        line(ctx, '#fff2bb', 2, [-5, -32], [0, -27], [5, -32]);
+      }
+      ellipse(ctx, 1, 21, 20, 6, '#432b2650');
+      const sprite = crewArt[mover];
+      if (sprite?.naturalWidth) {
+        ctx.translate(lean, 24 + lift);
+        ctx.scale(-facing, brace ? .94 : 1);
+        ctx.rotate(lean * .018);
+        ctx.drawImage(sprite, -24, -61, 48, 62);
+      }
+      ctx.restore();
+    }
+
+    function couchArt(ctx, a, b, angle, wobble, caught) {
+      ctx.save();
+      ctx.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+      ctx.rotate(angle);
+      const fabric = ctx.createLinearGradient(0, -20, 0, 20);
+      fabric.addColorStop(0, '#bd7354');
+      fabric.addColorStop(1, '#994c3d');
+      round(ctx, -60, -21, 120, 47, 13, '#42271e55');
+      round(ctx, -59, -23, 118, 42, 11, fabric, '#603129', 2.5);
+      round(ctx, -54, -22, 108, 13, 7, '#d58162', '#824839', 1.7);
+      const leather = ctx.createLinearGradient(0, -10, 0, 12);
+      leather.addColorStop(0, '#f4ac86');
+      leather.addColorStop(.22, '#eb9778');
+      leather.addColorStop(.77, '#d07c66');
+      leather.addColorStop(1, '#ac5f50');
+      for (const x of [-47, 0]) round(ctx, x, -10, 46, 22, 5, leather, '#915543', 1.5);
+      for (const x of [-53, 47]) round(ctx, x, -19, 8, 36, 4, '#bd7055', '#884536', 1.6);
+      line(ctx, '#d89572', 1.5, [-42, 14], [42, 14]);
+      for (const x of [-27, 18]) {
+        ellipse(ctx, x, -16, 1.6, 1.4, '#9a503e');
+        ellipse(ctx, x + 7, -16, 1.6, 1.4, '#9a503e');
+      }
+      for (const [index, x] of [-32, 32].entries()) {
+        ellipse(ctx, x, 18, 7.4, 5.9, '#654135', '#472c24', 1.5);
+        ellipse(ctx, x, 18, 4.5, 3.5, caught[index] ? '#f0be65' : '#ab7b55', '#73523a');
+        if (caught[index]) ellipse(ctx, x - 1, 17, 1.3, 1.2, '#fff0b0');
+      }
+      ctx.save();
+      ctx.translate(-42, -7 - wobble);
+      ctx.rotate(-.16 + wobble * .03);
+      round(ctx, -9, -9, 21, 20, 5, '#66362c56');
+      round(ctx, -10, -11, 20, 20, 5, '#e8994e', '#985331', 1.8);
+      round(ctx, -7, -8, 14, 14, 3, '#f0aa59', '#f7be73', 1);
+      line(ctx, '#f9c57a', .9, [0, -5], [0, 3]);
+      line(ctx, '#f9c57a', .9, [-4, -1], [4, -1]);
+      ctx.restore();
+      ctx.restore();
+    }
+
+    function cellOutline(ctx, cell, color, fill) {
+      round(ctx, cell[0] * size + 5, cell[1] * size + 5, size - 10, size - 10, 8, fill, color, 2.4);
+    }
+
+    function turnHints(ctx) {
+      if (state.won || !canUsePin()) return;
+      const seen = new Set();
+      for (const direction of ['counterclockwise', 'clockwise']) {
+        const option = turnOption(direction);
+        const [fromX, fromY] = center(state.couch[option.endIndex]);
+        const [pinX, pinY] = center(option.pin);
+        const [toX, toY] = center(option.target);
+        const blocked = option.blocks.length > 0;
+        ctx.save();
+        ctx.setLineDash([5, 5]);
+        if (state.selected !== 'pip') ctx.globalAlpha = .65;
+        shape(ctx, null, blocked ? '#8a3c32' : '#fff3b1', 2.5, path => {
+          path.moveTo(fromX, fromY);
+          path.quadraticCurveTo(fromX + toX - pinX, fromY + toY - pinY, toX, toY);
+        });
+        cellOutline(ctx, option.sweep, blocked && option.blocks.some(cell => same(cell, option.sweep))
+          ? '#f5a78c' : '#f7de9a', '#f9df8320');
+        if (state.selected !== 'pip') cellOutline(ctx, option.target, '#f7de9a', '#f9df8320');
+        ctx.restore();
+        for (const cell of option.blocks) {
+          if (seen.has(key(cell))) continue;
+          seen.add(key(cell));
+          cellOutline(ctx, cell, '#f5a78c', '#9d40384c');
+        }
+      }
+    }
+
+    function between(a, b, progress) {
+      return a.map((value, i) => value + (b[i] - value) * progress);
+    }
+
+    function along(route, progress) {
+      const position = progress * (route.length - 1);
+      const from = Math.min(route.length - 2, Math.floor(position));
+      return between(center(route[from]), center(route[from + 1]), position - from);
+    }
+
+    const range = (n, low = 0, high = 1) => Math.min(high, Math.max(low, n));
+    const smooth = n => n * n * (3 - 2 * n);
+    const rainRandom = randomSequence(1148);
+    const drops = Array.from({ length: 184 }, () => ({
+      x: rainRandom() * (width + 105), y: rainRandom() * 400,
+      speed: 175 + rainRandom() * 160, length: 6 + rainRandom() * 13
+    }));
+    const ripples = Array.from({ length: 31 }, () => ({
+      x: rainRandom() * width, y: 271 + rainRandom() * 297, phase: rainRandom()
+    }));
+
+    function drawRain(ctx, time) {
+      const moving = !reducedMotion.matches;
+      const seconds = moving ? (time % 900000) / 1000 : 0;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 258, width, height - 258);
+      ctx.clip();
+      ctx.fillStyle = '#739a9c10';
+      ctx.fillRect(0, 258, width, height - 258);
+      for (const [layer, opacity] of [.18, .27, .36, .44].entries()) {
+        ctx.globalAlpha = opacity;
+        shape(ctx, null, '#d7efea', 1, path => {
+          for (let index = layer; index < drops.length; index += 4) {
+            const drop = drops[index];
+            const fall = (seconds * drop.speed + drop.y) % 400;
+            const x = drop.x - fall * .38;
+            const y = 247 + fall;
+            path.moveTo(x, y);
+            path.lineTo(x - drop.length * .4, y + drop.length);
+          }
+        });
+      }
+      for (const ripple of ripples) {
+        const progress = (seconds * .78 + ripple.phase) % 1;
+        ctx.globalAlpha = Math.max(0, (.9 - progress) / 2.6);
+        ellipse(ctx, ripple.x, ripple.y, 1 + progress * 10, .7 + progress * 3, null, '#dceedb', .85);
+      }
+      ctx.restore();
+    }
+
+    function draw(now) {
+      frame = null;
+      scene.clearRect(0, 0, width, height);
+      scene.drawImage(artwork, 0, 0);
+      const finish = departure ? now - departure.started : 0;
+      const shift = departure && !reducedMotion.matches ? smooth(range((finish - 1050) / 1720)) * 267 : 0;
+      drawFerry(scene, shift);
+
+      let a = center(state.couch[0]);
+      let b = center(state.couch[1]);
+      let heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+      let wobble = 0;
+      const locations = { momo: center(state.momo), pip: center(state.pip) };
+      const poses = { momo: {}, pip: {} };
+      const entering = departure && smooth(range((finish - 280) / 740));
+
+      if (animation && !reducedMotion.matches) {
+        const age = now - animation.started;
+        const progress = range(age / animation.duration);
+        const eased = smooth(progress);
+        const { actor, route, couchFrom, direction, pin, endIndex } = animation;
+        if (route) {
+          locations[actor] = along(route, couchFrom ? eased : progress);
+          const next = route[Math.min(route.length - 1, Math.floor(progress * (route.length - 1)) + 1)];
+          if (next[0] * size + size / 2 < locations[actor][0] - .1) poses[actor].facing = -1;
+        }
+        if (couchFrom) {
+          wobble = Math.sin(Math.PI * range((age - animation.duration * .63) / 205)) * 4;
+          const before = couchFrom.map(center);
+          if (pin) {
+            const pivot = center(pin);
+            const end = before[endIndex];
+            const radius = Math.atan2(end[1] - pivot[1], end[0] - pivot[0]);
+            const angle = radius + (direction === 'clockwise' ? 1 : -1) * Math.PI / 2 * eased;
+            const movingEnd = [pivot[0] + Math.cos(angle) * size, pivot[1] + Math.sin(angle) * size];
+            [a, b] = endIndex ? [pivot, movingEnd] : [movingEnd, pivot];
+            poses.pip.brace = progress < 1;
+          } else {
+            a = between(before[0], a, eased);
+            b = between(before[1], b, eased);
+            poses.momo.facing = direction === 'west' ? -1 : 1;
+            const effort = 5 * Math.sin(progress * Math.PI);
+            poses.momo.lean = effort * Math.abs(directions[direction][0]);
+            poses.momo.lift = effort * directions[direction][1];
+          }
+          heading = Math.atan2(b[1] - a[1], b[0] - a[0]);
+        }
+        if (age > animation.duration + (couchFrom ? 170 : 0)) animation = null;
+      } else {
+        animation = null;
+      }
+
+      if (departure) {
+        for (const mover of movers) {
+          locations[mover] = along(departure.routes[mover], reducedMotion.matches ? 1 : entering);
+          locations[mover][0] += shift;
+        }
+        a[0] += shift;
+        b[0] += shift;
+      }
+
+      for (const pin of turntables) {
+        if (same(pin, state.couch[0]) || same(pin, state.couch[1])) pinArt(scene, pin, true);
+      }
+      turnHints(scene);
+      const caught = [a, b].map(([x, y]) => turntables.some(pin => {
+        const [px, py] = center(pin);
+        return Math.hypot(x - px, y - py) < 1;
+      }));
+      couchArt(scene, a, b, heading, wobble, caught);
+
+      if (feedback && now - feedback.started < 630) {
+        for (const cell of feedback.cells) cellOutline(scene, cell, '#f9ac91', '#aa3e3050');
+        if (feedback.pose === 'brace') poses.pip.brace = true;
+        else if (feedback.pose) {
+          poses.momo.facing = feedback.pose === 'west' ? -1 : 1;
+          const effort = reducedMotion.matches ? 0 : 5 * Math.sin(Math.PI * range((now - feedback.started) / 260));
+          poses.momo.lean = effort * Math.abs(directions[feedback.pose][0]);
+          poses.momo.lift = effort * directions[feedback.pose][1];
+        }
+      } else {
+        feedback = null;
+      }
+
+      for (const mover of movers) {
+        capy(scene, ...locations[mover], mover, { picked: !state.won && state.selected === mover, ...poses[mover] });
+      }
+      drawRain(scene, now);
+      if (!reducedMotion.matches || feedback) requestDraw();
+    }
+
+    function requestDraw() {
+      if (frame == null) frame = requestAnimationFrame(draw);
+    }
+
+    reducedMotion.addEventListener('change', requestDraw);
+    for (const mover of movers) {
+      const sprite = new Image();
+      crewArt[mover] = sprite;
+      sprite.onload = () => {
+        const portrait = document.querySelector('[data-portrait="' + mover + '"]');
+        const ctx = portrait.getContext('2d');
+        ctx.drawImage(sprite, 0, 0, sprite.naturalWidth, sprite.naturalHeight * .74, 1, 1, 78, 80);
+        requestDraw();
+      };
+      sprite.src = 'assets/moving-day/' + mover + '.png';
+    }
+    buildBackground();
+    buildFerry(ferryArtwork.getContext('2d'));
+    buildOverlay();
+    sync();
+  </script>
+</body>
+</html>

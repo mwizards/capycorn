@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="description" content="Gulp! Slice the giant jelly so every hungry guest gets exactly their number. Can one swipe feed two?">
+  <meta name="theme-color" content="#8fd6f2">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Gulp! — Capycorn Arcade</title>
+  <link rel="stylesheet" href="gulp/ui.css">
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #8fd6f2; overscroll-behavior: none; font-family: ui-rounded, "Trebuchet MS", system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+    #gu-stage { position: fixed; inset: 0; overflow: hidden; touch-action: none; }
+    #gu-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; outline: none; }
+    #gu-ui { position: absolute; inset: 0; pointer-events: none; }
+    #gu-safe { position: fixed; left: 0; top: 0; width: 0; height: 0; visibility: hidden; pointer-events: none;
+      padding: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px); }
+  </style>
+</head>
+<body>
+  <div id="gu-stage"><canvas id="gu-canvas" aria-label="Gulp! Slice the jelly to feed the guests"></canvas><div id="gu-ui"></div></div>
+  <div id="gu-safe"></div>
+  <script src="gulp/core.js"></script>
+  <script src="gulp/solve.js"></script>
+  <script src="gulp/rules.js"></script>
+  <script src="gulp/learn.js"></script>
+  <script src="gulp/levels.js"></script>
+  <script src="gulp/layout.js"></script>
+  <script src="gulp/knife.js"></script>
+  <script src="gulp/buddies.js"></script>
+  <script src="gulp/audio.js"></script>
+  <script src="gulp/jelly.js"></script>
+  <script src="gulp/guests.js"></script>
+  <script src="gulp/scene.js"></script>
+  <script src="gulp/show.js"></script>
+  <script src="gulp/input.js"></script>
+  <script src="gulp/ui.js"></script>
+  <script src="gulp/game.js"></script>
+</body>
+</html>

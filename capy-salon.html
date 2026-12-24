@@ -71,8 +71,50 @@
   }
   .swatch.sel { border-color: #fff; transform: scale(1.18); box-shadow: 0 0 0 4px #ffd56077, 0 5px 12px #09041666; }
   .swatch.rainbow { background: conic-gradient(#ff6fa5, #ffd94a, #7ed67e, #5ec8f5, #8f7bff, #c470e8, #ff6fa5); }
+  .swatch.acc {
+    display: grid; place-items: center; font-size: clamp(22px, 4vw, 30px);
+    background: linear-gradient(160deg, #3b2566, #2a1749);
+  }
+  .swatch.choice {
+    width: auto; height: auto; padding: 10px 18px; border-radius: 99px;
+    color: #fff7de; font: inherit; font-size: clamp(13px, 2.4vw, 17px); font-weight: 1000;
+    background: linear-gradient(160deg, #3b2566, #2a1749);
+  }
 
-  .toolbar { display: flex; justify-content: center; gap: clamp(6px, 1.6vw, 14px); padding-top: 10px; }
+  .album-count {
+    display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px;
+    border-radius: 99px; color: #2d193f; background: #ffd560; font-size: 11px;
+  }
+
+  .album {
+    position: fixed; inset: 0; z-index: 20; display: grid; place-items: center;
+    background: rgba(16, 8, 34, .82); backdrop-filter: blur(4px); padding: 16px;
+  }
+  .album[hidden] { display: none; }
+  .album-card {
+    width: min(860px, 100%); max-height: 90svh; overflow: auto; padding: 18px;
+    background: #2d1a4e; border: 3px solid #ffd560; border-radius: 26px;
+    box-shadow: 0 24px 60px #090416cc;
+  }
+  .album-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .album-head h2 { margin: 0; font-size: clamp(19px, 4vw, 26px); }
+  .album-close {
+    width: 40px; height: 40px; border: 2px solid #fff3; border-radius: 50%;
+    background: #fff2; color: inherit; font-size: 17px; font-weight: 1000; cursor: pointer;
+  }
+  .album-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .album-grid figure { margin: 0; }
+  .album-grid img { width: 100%; display: block; border-radius: 14px; border: 2px solid #ffffff2e; }
+  .album-actions { display: flex; gap: 8px; margin-top: 7px; }
+  .album-actions a, .album-actions button {
+    flex: 1; display: grid; place-items: center; padding: 8px 0; border-radius: 12px;
+    color: #2d193f; font: inherit; font-size: 15px; font-weight: 1000; text-decoration: none;
+    background: linear-gradient(145deg, #8ef1ff, #5fd6b5); border: 0; cursor: pointer;
+  }
+  .album-actions button { background: linear-gradient(145deg, #ffb3cf, #ff7a9d); }
+  .album-empty { margin: 18px 4px 6px; color: #c8badc; text-align: center; font-weight: 800; }
+
+  .toolbar { display: flex; flex-wrap: wrap; justify-content: center; gap: clamp(6px, 1.6vw, 14px); padding-top: 10px; }
   .tool {
     flex: 0 1 132px; min-width: 0; padding: 10px 6px 9px; cursor: pointer;
     display: flex; flex-direction: column; align-items: center; gap: 3px;
@@ -183,7 +225,9 @@
         <ellipse cx="500" cy="222" rx="34" ry="13" fill="#ffffff" opacity=".45" transform="rotate(14 500 222)"/>
       </g>
       <g id="foamG"></g>
+      <g id="spaG"></g>
       <g id="sparkG"></g>
+      <g id="accG"></g>
       <g id="dropsG"></g>
 
       <!-- unicorn stylist -->
@@ -229,12 +273,27 @@
 
   <div class="toolbar">
     <button class="tool" data-mode="wash" id="washTool"><span class="ico">🧼</span>Wash</button>
+    <button class="tool" data-mode="spa" id="spaTool"><span class="ico">🥒</span>Spa</button>
     <button class="tool" data-mode="color" id="colorTool"><span class="ico">🎨</span>Color</button>
     <button class="tool" data-mode="wave" id="waveTool"><span class="ico">🌊</span>Waves</button>
     <button class="tool" data-mode="curl" id="curlTool"><span class="ico">🌀</span>Curls</button>
     <button class="tool" data-mode="spark" id="sparkTool"><span class="ico">✨</span>Sparkles</button>
+    <button class="tool" data-mode="bling" id="blingTool"><span class="ico">🎀</span>Bling</button>
+    <button class="tool" data-mode="trim" id="trimTool"><span class="ico">✂️</span>Trim</button>
     <button class="tool" id="tadaBtn"><span class="ico">📸</span>Ta-da!</button>
+    <button class="tool" id="albumBtn"><span class="ico">🖼️</span>Album <span class="album-count" id="albumCount">0</span></button>
     <button class="tool" id="resetBtn"><span class="ico">🔄</span>Start over</button>
+  </div>
+</div>
+
+<div class="album" id="album" hidden>
+  <div class="album-card">
+    <div class="album-head">
+      <h2>Your Style Album 🖼️</h2>
+      <button class="album-close" id="albumClose" aria-label="Close album">✕</button>
+    </div>
+    <div class="album-grid" id="albumGrid"></div>
+    <p class="album-empty" id="albumEmpty">No portraits yet! Style the capybara and press Ta-da! 📸</p>
   </div>
 </div>
 
@@ -244,7 +303,9 @@ const SVGNS = 'http://www.w3.org/2000/svg';
 const stage = document.getElementById('stage');
 const hairG = document.getElementById('hairG');
 const foamG = document.getElementById('foamG');
+const spaG = document.getElementById('spaG');
 const sparkG = document.getElementById('sparkG');
+const accG = document.getElementById('accG');
 const dropsG = document.getElementById('dropsG');
 const glossG = document.getElementById('glossG');
 const speech = document.getElementById('speech');
@@ -266,19 +327,28 @@ const COLORS = ['#ff6fa5', '#ff9d5c', '#ffd94a', '#7ed67e', '#5ec8f5', '#8f7bff'
 
 let mode = null;
 let selColor = '#ff6fa5';
+let selAccessory = '🎀';
+let trimChoice = 'snip';
+let spaChoice = 'cuke';
 let foamCount = 0;
+let mudCount = 0;
+let cukes = null;
+let lastMudAt = 0;
 let washed = false;
 let sparkles = [];
+let accessories = [];
 let muted = false;
 let painting = false;
 let lastBubbleSfx = 0;
 
 /* ---------- hair ---------- */
 const tuftStyles = TUFTS.map(() => 'fluffy');
+const tuftScales = TUFTS.map(() => 1);
 const tuftGroups = [];
 const tuftEls = TUFTS.map((t, i) => {
   const g = document.createElementNS(SVGNS, 'g');
   g.style.transformOrigin = `${t.cx}px ${t.cy}px`;
+  const scaleG = document.createElementNS(SVGNS, 'g');
   const el = document.createElementNS(SVGNS, 'ellipse');
   el.setAttribute('cx', t.cx); el.setAttribute('cy', t.cy);
   el.setAttribute('rx', t.rx); el.setAttribute('ry', t.ry);
@@ -286,11 +356,18 @@ const tuftEls = TUFTS.map((t, i) => {
   el.setAttribute('class', 'tuft');
   const deco = document.createElementNS(SVGNS, 'g');
   deco.setAttribute('pointer-events', 'none');
-  g.appendChild(el); g.appendChild(deco);
+  scaleG.appendChild(el); scaleG.appendChild(deco);
+  g.appendChild(scaleG);
   hairG.appendChild(g);
-  tuftGroups.push({ g, deco });
+  tuftGroups.push({ g, scaleG, deco });
   return el;
 });
+
+function applyTuftScale(i) {
+  const t = TUFTS[i];
+  tuftGroups[i].scaleG.setAttribute('transform',
+    `translate(${t.cx} ${t.cy}) scale(${tuftScales[i]}) translate(${-t.cx} ${-t.cy})`);
+}
 
 function decoratTuft(i, style) {
   const t = TUFTS[i];
@@ -379,6 +456,9 @@ const sfx = {
   spark() { tone(1200, 0.1, 'sine', 0.12); tone(1800, 0.16, 'sine', 0.1, 0.05); },
   rinse() { for (let i = 0; i < 6; i++) tone(600 - i * 60, 0.12, 'sine', 0.08, i * 0.07); },
   boing() { tone(220, 0.1, 'triangle', 0.18); tone(440, 0.14, 'triangle', 0.14, 0.08); },
+  snip() { tone(1400, 0.05, 'square', 0.1); tone(900, 0.06, 'square', 0.09, 0.06); },
+  grow() { [440, 554, 659].forEach((f, i) => tone(f, 0.12, 'triangle', 0.13, i * 0.07)); },
+  poof() { tone(660, 0.08, 'sine', 0.12); tone(330, 0.12, 'sine', 0.1, 0.05); },
   fanfare() { [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.28, 'triangle', 0.16, i * 0.13)); },
 };
 
@@ -392,34 +472,83 @@ function say(text, ms = 0) {
 }
 function modeLine() {
   if (mode === 'wash') return washed ? 'So clean and shiny! Wash again any time! 🫧' : 'Rub-a-dub! Scrub the hair to make bubbles! 🫧';
+  if (mode === 'spa') return spaChoice === 'cuke'
+    ? 'Tap the face for cool, cool cucumber eyes! 🥒'
+    : 'Smear the magic mud mask all over the face! 🟤';
   if (mode === 'color') return 'Ooh! Pick a color, then tap the hair to paint it! 🎨';
   if (mode === 'wave') return 'Tap the hair to make beautiful wavy waves! 🌊';
   if (mode === 'curl') return 'Tap the hair for bouncy boingy curls! 🌀';
   if (mode === 'spark') return 'Tap the hair and my horn will zap sparkles onto it! ✨';
+  if (mode === 'bling') return 'Pick a treasure, then tap the hair to wear it! Tap it again to take it off! 🎀';
+  if (mode === 'trim') return trimChoice === 'snip'
+    ? 'Snip snip! Tap the hair to trim it shorter! ✂️'
+    : 'Magic grow potion! Tap the hair to make it BIG! 🧪';
   return "Pick a tool and let's style! 💖";
 }
 
 /* ---------- palette ---------- */
-COLORS.forEach((c) => {
-  const b = document.createElement('button');
-  b.className = 'swatch'; b.style.background = c;
-  if (c === NATURAL) b.title = 'Natural brown';
-  b.addEventListener('click', () => selectColor(c, b));
-  paletteEl.appendChild(b);
-});
-const rb = document.createElement('button');
-rb.className = 'swatch rainbow'; rb.title = 'Rainbow!';
-rb.addEventListener('click', () => selectColor('rainbow', rb));
-paletteEl.appendChild(rb);
+const ACC_TYPES = ['🎀', '🌸', '⭐', '👒'];
 
-function selectColor(c, btn) {
+function paletteButton(cls, label, onPick) {
+  const b = document.createElement('button');
+  b.className = cls;
+  if (label.length <= 4 && /\p{Extended_Pictographic}/u.test(label)) b.textContent = label;
+  else b.style.background = label;
+  b.addEventListener('click', () => {
+    [...paletteEl.children].forEach((el) => el.classList.remove('sel'));
+    b.classList.add('sel');
+    sfx.pop();
+    onPick();
+  });
+  paletteEl.appendChild(b);
+  return b;
+}
+
+function buildPalette(kind) {
+  paletteEl.innerHTML = '';
+  if (kind === 'color') {
+    COLORS.forEach((c) => {
+      const b = paletteButton('swatch', c, () => selectColor(c));
+      if (c === NATURAL) b.title = 'Natural brown';
+      if (c === selColor) b.classList.add('sel');
+    });
+    const rb = paletteButton('swatch rainbow', '', () => selectColor('rainbow'));
+    rb.title = 'Rainbow!';
+    if (selColor === 'rainbow') rb.classList.add('sel');
+    if (![...paletteEl.children].some((el) => el.classList.contains('sel'))) paletteEl.children[0].classList.add('sel');
+  } else if (kind === 'bling') {
+    ACC_TYPES.forEach((a) => {
+      const b = paletteButton('swatch acc', a, () => {
+        selAccessory = a;
+        say(a === '👒' ? 'A tiny hat! So fancy!! 🎩' : 'Gorgeous! Tap the hair to wear it!', 2400);
+      });
+      if (a === selAccessory) b.classList.add('sel');
+    });
+  } else if (kind === 'spa') {
+    const mk = (choice, label) => paletteButton('swatch choice', label, () => {
+      spaChoice = choice;
+      say(modeLine());
+    });
+    const cukeB = mk('cuke', '🥒 Cucumbers');
+    const mudB = mk('mud', '🟤 Mud mask');
+    cukeB.textContent = '🥒 Cucumbers'; mudB.textContent = '🟤 Mud mask';
+    (spaChoice === 'cuke' ? cukeB : mudB).classList.add('sel');
+  } else if (kind === 'trim') {
+    const mk = (choice, label) => paletteButton('swatch choice', label, () => {
+      trimChoice = choice;
+      say(modeLine());
+    });
+    const snipB = mk('snip', '✂️ Snip');
+    const growB = mk('grow', '🧪 Grow');
+    snipB.textContent = '✂️ Snip'; growB.textContent = '🧪 Grow';
+    (trimChoice === 'snip' ? snipB : growB).classList.add('sel');
+  }
+}
+
+function selectColor(c) {
   selColor = c;
-  [...paletteEl.children].forEach((el) => el.classList.remove('sel'));
-  btn.classList.add('sel');
-  sfx.pop();
   say(c === 'rainbow' ? 'RAINBOW! My favorite!! 🌈' : 'Great choice! Now tap the hair!', 2600);
 }
-paletteEl.children[0].classList.add('sel');
 
 /* ---------- modes ---------- */
 const toolBtns = [...document.querySelectorAll('.tool[data-mode]')];
@@ -427,7 +556,9 @@ toolBtns.forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode
 function setMode(m) {
   mode = m;
   toolBtns.forEach((b) => b.classList.toggle('active', b.dataset.mode === m));
-  paletteEl.classList.toggle('show', m === 'color');
+  const needsPalette = m === 'color' || m === 'bling' || m === 'trim' || m === 'spa';
+  paletteEl.classList.toggle('show', needsPalette);
+  if (needsPalette) buildPalette(m);
   holder.classList.toggle('paint-cursor', m === 'color');
   sfx.pop();
   say(modeLine());
@@ -499,6 +630,8 @@ rinseBtn.addEventListener('click', () => {
   setTimeout(() => {
     foamG.innerHTML = ''; dropsG.innerHTML = '';
     foamCount = 0; washed = true;
+    const hadMud = mudBlobs.length > 0;
+    clearMud();
     glossG.setAttribute('visibility', 'visible');
     document.getElementById('eyesOpen').setAttribute('visibility', 'hidden');
     document.getElementById('eyesHappy').setAttribute('visibility', 'visible');
@@ -507,7 +640,7 @@ rinseBtn.addEventListener('click', () => {
     hairG.style.transform = 'scale(1.06)';
     setTimeout(() => { hairG.style.transform = 'scale(1)'; }, 550);
     sfx.fanfare();
-    say('Sooo shiny! What a happy capybara! 💖', 3200);
+    say(hadMud ? 'Mud all gone! Fresh and glowy! 🧖✨' : 'Sooo shiny! What a happy capybara! 💖', 3200);
   }, 1100);
 });
 
@@ -533,6 +666,176 @@ function sparkleAt(x, y) {
   if (sparkles.length === 10) say('Ooh la la, so sparkly!! ✨', 2600);
 }
 
+/* ---------- accessories (bling) ---------- */
+function popTween(el, x, y, rot, from, to, ms, done) {
+  const t0 = performance.now();
+  function step(now) {
+    const k = Math.min(1, (now - t0) / ms);
+    const s = from + (to - from) * (1 - Math.pow(1 - k, 2));
+    el.setAttribute('transform', `translate(${x} ${y}) rotate(${rot}) scale(${s})`);
+    if (k < 1) requestAnimationFrame(step);
+    else if (done) done();
+  }
+  requestAnimationFrame(step);
+}
+
+function accessoryAt(x, y) {
+  return accessories.find((a) => {
+    const dx = x - a.x, dy = y - a.y;
+    return dx * dx + dy * dy <= 32 * 32;
+  });
+}
+
+function blingAt(x, y) {
+  const existing = accessoryAt(x, y);
+  if (existing) {
+    accessories = accessories.filter((a) => a !== existing);
+    sfx.poof();
+    popTween(existing.el, existing.x, existing.y, existing.rot, 1, 0.01, 220, () => existing.el.remove());
+    return;
+  }
+  if (!inHair(x, y, 1.45)) return;
+  if (accessories.length >= 14) { say('So much bling! Tap one to take it off first! 💖', 2600); return; }
+  const el = document.createElementNS(SVGNS, 'text');
+  el.textContent = selAccessory;
+  el.setAttribute('font-size', '44');
+  el.setAttribute('text-anchor', 'middle');
+  el.setAttribute('dominant-baseline', 'central');
+  el.setAttribute('pointer-events', 'none');
+  const rot = Math.round(Math.random() * 30 - 15);
+  accG.appendChild(el);
+  accessories.push({ el, x, y, rot });
+  popTween(el, x, y, rot, 0.01, 1, 240);
+  sfx.spark();
+  if (accessories.length === 6) say('Ooh la LA! So glamorous!! 🌟', 2600);
+}
+
+/* ---------- trim & grow ---------- */
+function trimAt(x, y) {
+  TUFTS.forEach((t, i) => {
+    const dx = (x - t.cx) / t.rx, dy = (y - t.cy) / t.ry;
+    if (dx * dx + dy * dy > 1.15) return;
+    const d = trimChoice === 'snip' ? -0.18 : 0.18;
+    const ns = Math.min(1.65, Math.max(0.5, tuftScales[i] + d));
+    if (ns === tuftScales[i]) {
+      say(trimChoice === 'snip' ? "Can't snip any shorter! Try the grow potion! 🧪" : "Whoa, it can't grow any bigger! 🤯", 2200);
+      return;
+    }
+    tuftScales[i] = ns;
+    applyTuftScale(i);
+    boing(i);
+    if (trimChoice === 'snip') {
+      sfx.snip();
+      const fill = tuftEls[i].getAttribute('fill');
+      const col = fill && fill.startsWith('#') ? fill : NATURAL;
+      for (let k = 0; k < 4; k++) {
+        const bit = document.createElementNS(SVGNS, 'ellipse');
+        bit.setAttribute('cx', t.cx + (Math.random() * 50 - 25));
+        bit.setAttribute('cy', t.cy + (Math.random() * 20 - 10));
+        bit.setAttribute('rx', 7); bit.setAttribute('ry', 5);
+        bit.setAttribute('fill', col);
+        bit.style.animation = `droplet ${0.6 + Math.random() * 0.4}s ease-in ${Math.random() * 0.2}s forwards`;
+        dropsG.appendChild(bit);
+      }
+      setTimeout(() => { dropsG.innerHTML = ''; }, 1400);
+      if (tuftScales[i] <= 0.55) say('Such a neat little haircut! ✂️', 2400);
+    } else {
+      sfx.grow();
+      sparkleAt(t.cx, t.cy - t.ry * 0.4);
+      if (tuftScales[i] >= 1.6) say('SO FLUFFY!! Like a giant cotton candy! 🧪', 2400);
+    }
+  });
+}
+
+/* ---------- spa: cucumbers & mud mask ---------- */
+function inFace(x, y) {
+  const dx = (x - 430) / 135, dy = (y - 356) / 115;
+  return dx * dx + dy * dy <= 1;
+}
+
+function cukeSlice(cx, cy) {
+  const g = document.createElementNS(SVGNS, 'g');
+  const mk = (r, fill) => {
+    const c = document.createElementNS(SVGNS, 'circle');
+    c.setAttribute('cx', cx); c.setAttribute('cy', cy);
+    c.setAttribute('r', r); c.setAttribute('fill', fill);
+    g.appendChild(c);
+  };
+  mk(19, '#4e9e4e');
+  mk(15, '#c9eba4');
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3;
+    const s = document.createElementNS(SVGNS, 'ellipse');
+    s.setAttribute('cx', cx + Math.cos(a) * 7);
+    s.setAttribute('cy', cy + Math.sin(a) * 7);
+    s.setAttribute('rx', 2.6); s.setAttribute('ry', 1.6);
+    s.setAttribute('fill', '#a3d18a');
+    s.setAttribute('transform', `rotate(${i * 60} ${cx + Math.cos(a) * 7} ${cy + Math.sin(a) * 7})`);
+    g.appendChild(s);
+  }
+  return g;
+}
+
+function scaleAbout(el, ax, ay, from, to, ms, done) {
+  const t0 = performance.now();
+  function step(now) {
+    const k = Math.min(1, (now - t0) / ms);
+    const s = from + (to - from) * (1 - Math.pow(1 - k, 2));
+    el.setAttribute('transform', `translate(${ax} ${ay}) scale(${s}) translate(${-ax} ${-ay})`);
+    if (k < 1) requestAnimationFrame(step);
+    else if (done) done();
+  }
+  requestAnimationFrame(step);
+}
+
+function toggleCukes(x, y) {
+  if (!inFace(x, y)) return;
+  if (cukes) {
+    const old = cukes;
+    cukes = null;
+    sfx.poof();
+    scaleAbout(old, 430, 332, 1, 0.01, 200, () => old.remove());
+    say('Bye bye cucumbers! 🥒', 1800);
+    return;
+  }
+  cukes = document.createElementNS(SVGNS, 'g');
+  cukes.setAttribute('pointer-events', 'none');
+  cukes.appendChild(cukeSlice(374, 332));
+  cukes.appendChild(cukeSlice(486, 332));
+  spaG.appendChild(cukes);
+  scaleAbout(cukes, 430, 332, 0.01, 1, 260);
+  sfx.spark();
+  say('Ahhhh... so cool and fresh! 🥒😌', 2800);
+}
+
+let mudBlobs = [];
+
+function mudAt(x, y) {
+  if (!inFace(x, y)) return;
+  const now = performance.now();
+  if (now - lastMudAt < 45) return;
+  lastMudAt = now;
+  const c = document.createElementNS(SVGNS, 'circle');
+  const r = 11 + Math.random() * 13;
+  c.setAttribute('cx', x + (Math.random() * 16 - 8));
+  c.setAttribute('cy', y + (Math.random() * 16 - 8));
+  c.setAttribute('r', r);
+  c.setAttribute('fill', '#8f9c5f');
+  c.setAttribute('opacity', '.88');
+  c.style.animation = 'foamy .25s ease';
+  spaG.appendChild(c);
+  mudBlobs.push(c);
+  if (mudBlobs.length > 60) mudBlobs.shift().remove();
+  mudCount++;
+  if (now - lastBubbleSfx > 140) { sfx.bubble(); lastBubbleSfx = now; }
+  if (mudCount === 20) say('Ooooh, the magic mud tingles! Rinse it off with the Wash tool! 🧖', 3200);
+}
+
+function clearMud() {
+  mudBlobs.forEach((b) => b.remove());
+  mudBlobs = [];
+}
+
 /* ---------- pointer handling ---------- */
 stage.addEventListener('pointerdown', (ev) => {
   ev.preventDefault();
@@ -544,6 +847,9 @@ stage.addEventListener('pointerdown', (ev) => {
   else if (mode === 'spark') sparkleAt(p.x, p.y);
   else if (mode === 'wave') styleAt(p.x, p.y, 'wavy');
   else if (mode === 'curl') styleAt(p.x, p.y, 'curly');
+  else if (mode === 'bling') blingAt(p.x, p.y);
+  else if (mode === 'trim') trimAt(p.x, p.y);
+  else if (mode === 'spa') spaAt(p.x, p.y);
   else if (inHair(p.x, p.y)) say("Pick a tool below, then touch the hair! 💇", 2600);
 });
 stage.addEventListener('pointermove', (ev) => {
@@ -553,9 +859,94 @@ stage.addEventListener('pointermove', (ev) => {
   else if (mode === 'wash') foamAt(p.x, p.y);
   else if (mode === 'wave') styleAt(p.x, p.y, 'wavy');
   else if (mode === 'curl') styleAt(p.x, p.y, 'curly');
+  else if (mode === 'spa' && spaChoice === 'mud') mudAt(p.x, p.y);
 });
+
+function spaAt(x, y) {
+  if (spaChoice === 'cuke') toggleCukes(x, y);
+  else mudAt(x, y);
+}
 addEventListener('pointerup', () => { painting = false; });
 addEventListener('pointercancel', () => { painting = false; });
+
+/* ---------- photo & album ---------- */
+const ALBUM_KEY = 'capySalonAlbum';
+const ALBUM_MAX = 8;
+const albumEl = document.getElementById('album');
+const albumGrid = document.getElementById('albumGrid');
+const albumEmpty = document.getElementById('albumEmpty');
+const albumCount = document.getElementById('albumCount');
+
+function loadAlbum() {
+  try { return JSON.parse(localStorage.getItem(ALBUM_KEY)) || []; } catch (e) { return []; }
+}
+function storeAlbum(list) {
+  try { localStorage.setItem(ALBUM_KEY, JSON.stringify(list)); } catch (e) {
+    while (list.length > 1) { list.pop(); try { localStorage.setItem(ALBUM_KEY, JSON.stringify(list)); break; } catch (e2) {} }
+  }
+  albumCount.textContent = list.length;
+}
+albumCount.textContent = loadAlbum().length;
+
+async function snapshot() {
+  const clone = stage.cloneNode(true);
+  clone.setAttribute('xmlns', SVGNS);
+  clone.setAttribute('width', '960');
+  clone.setAttribute('height', '640');
+  const xml = new XMLSerializer().serializeToString(clone);
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(xml);
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = 960; c.height = 640;
+  c.getContext('2d').drawImage(img, 0, 0, 960, 640);
+  return c.toDataURL('image/png');
+}
+
+function savePortrait() {
+  snapshot().then((url) => {
+    const list = loadAlbum();
+    list.unshift(url);
+    while (list.length > ALBUM_MAX) list.pop();
+    storeAlbum(list);
+    say('TA-DAAA!! Saved to your style album! 📸💖', 3600);
+  }).catch(() => say('TA-DAAA!! The most beautiful capybara EVER! 📸💖', 3600));
+}
+
+function renderAlbum() {
+  const list = loadAlbum();
+  albumGrid.innerHTML = '';
+  albumEmpty.hidden = list.length > 0;
+  list.forEach((url, i) => {
+    const fig = document.createElement('figure');
+    const img = document.createElement('img');
+    img.src = url; img.alt = `Saved capybara style ${i + 1}`;
+    const actions = document.createElement('div');
+    actions.className = 'album-actions';
+    const dl = document.createElement('a');
+    dl.href = url; dl.download = `capy-style-${list.length - i}.png`; dl.textContent = '⬇ Save';
+    const del = document.createElement('button');
+    del.type = 'button'; del.textContent = '🗑 Bye';
+    del.addEventListener('click', () => {
+      const cur = loadAlbum();
+      cur.splice(i, 1);
+      storeAlbum(cur);
+      sfx.poof();
+      renderAlbum();
+    });
+    actions.appendChild(dl); actions.appendChild(del);
+    fig.appendChild(img); fig.appendChild(actions);
+    albumGrid.appendChild(fig);
+  });
+}
+
+document.getElementById('albumBtn').addEventListener('click', () => {
+  renderAlbum();
+  albumEl.hidden = false;
+  sfx.pop();
+});
+document.getElementById('albumClose').addEventListener('click', () => { albumEl.hidden = true; });
+albumEl.addEventListener('click', (e) => { if (e.target === albumEl) albumEl.hidden = true; });
 
 /* ---------- ta-da ---------- */
 document.getElementById('tadaBtn').addEventListener('click', () => {
@@ -576,14 +967,23 @@ document.getElementById('tadaBtn').addEventListener('click', () => {
     setTimeout(() => s.remove(), 4200);
   }
   say('TA-DAAA!! The most beautiful capybara EVER! 📸💖', 3600);
+  savePortrait();
 });
 
 /* ---------- reset ---------- */
 document.getElementById('resetBtn').addEventListener('click', () => {
   tuftEls.forEach((el) => el.setAttribute('fill', NATURAL));
-  tuftGroups.forEach((tg, i) => { tg.deco.innerHTML = ''; tuftStyles[i] = 'fluffy'; });
-  foamG.innerHTML = ''; dropsG.innerHTML = ''; sparkG.innerHTML = '';
-  sparkles = []; foamCount = 0; washed = false;
+  tuftGroups.forEach((tg, i) => {
+    tg.deco.innerHTML = '';
+    tuftStyles[i] = 'fluffy';
+    tuftScales[i] = 1;
+    applyTuftScale(i);
+  });
+  foamG.innerHTML = ''; dropsG.innerHTML = ''; sparkG.innerHTML = ''; accG.innerHTML = '';
+  clearMud();
+  if (cukes) { cukes.remove(); cukes = null; }
+  mudCount = 0;
+  sparkles = []; accessories = []; foamCount = 0; washed = false;
   rinseBtn.hidden = true;
   glossG.setAttribute('visibility', 'hidden');
   document.getElementById('eyesOpen').setAttribute('visibility', 'visible');

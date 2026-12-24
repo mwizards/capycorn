@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Orange Squad - hero art preview</title>
+<style>html,body{margin:0;background:#2a2238;color:#fff;font:12px sans-serif}canvas{display:block}</style>
+</head><body>
+<canvas id="c"></canvas>
+<script src="../art/heroes.js"></script>
+<script>
+// Preview of orange-squad/art/heroes.js at game size (zoom 1, 2x backing store).
+// Row A/B: each animation of each hero, playing, standing on a grass tile (red dot = anchor; ?dots=0 hides).
+// Row C/D: every run frame side by side (static), to check the baseline and the cycle.
+// Right column: heroes holding their blasters at several aim angles (pivot at the shoulder), flipped when aiming left; logo and card.
+// ?t=<seconds> freezes the clock (for screenshots).
+(function () {
+  var q = SQ.artQueue, byId = {}, imgs = {}, left = q.length;
+  var qs = location.search, dots = !/dots=0/.test(qs), tFix = (qs.match(/t=([\d.]+)/) || [])[1];
+  var W = 1280, H = 860, c = document.getElementById('c'), g = c.getContext('2d');
+  c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px';
+  q.forEach(function (e) { byId[e.id] = e; var im = new Image(); im.onload = im.onerror = function () { if (--left === 0) start(); }; im.src = '../../' + e.src; imgs[e.id] = im; });
+  function tile(x, y) {
+    g.fillStyle = '#7dbb58'; g.beginPath(); g.moveTo(x, y - 20); g.lineTo(x + 40, y); g.lineTo(x, y + 20); g.lineTo(x - 40, y); g.closePath(); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,0.12)'; g.stroke();
+  }
+  function frameOf(e, anim, t) {
+    var a = e.anims[anim] || e.anims.run || e.anims.idle || { frames: [0], fps: 1 };
+    var i = Math.floor(t * a.fps);
+    i = a.loop ? i % a.frames.length : Math.min(i, a.frames.length - 1);
+    return a.frames[i];
+  }
+  function sprite(id, x, y, f, flip, rot) {
+    var e = byId[id], im = imgs[id];
+    if (!im || !im.naturalWidth) { g.fillStyle = '#f0f'; g.fillRect(x - 10, y - 40, 20, 40); return; }
+    var k = e.drawHeight / e.cell[1], cols = Math.floor(im.naturalWidth / e.cell[0]);
+    var sx = (f % cols) * e.cell[0], sy = Math.floor(f / cols) * e.cell[1];
+    g.save(); g.translate(x, y); if (flip) g.scale(-1, 1); if (rot) g.rotate(rot);
+    g.drawImage(im, sx, sy, e.cell[0], e.cell[1], -e.anchor[0] * k, -e.anchor[1] * k, e.cell[0] * k, e.cell[1] * k);
+    g.restore();
+  }
+  function shadow(x, y) { g.fillStyle = 'rgba(0,0,0,0.2)'; g.beginPath(); g.ellipse(x, y, 28, 12, 0, 0, 7); g.fill(); }
+  function dot(x, y, col) { if (!dots) return; g.fillStyle = col || '#ff2030'; g.beginPath(); g.arc(x, y, 2.5, 0, 7); g.fill(); }
+  function heroWithBlaster(hid, x, y, ang, t) {
+    var e = byId['hero.' + hid], b = byId['blaster.' + hid];
+    var flip = Math.cos(ang) < 0, k = e.drawHeight / e.cell[1];
+    var sh = e.shoulder || [e.anchor[0] + 36, e.anchor[1] - 64];
+    var ox = (sh[0] - e.anchor[0]) * k * (flip ? -1 : 1), oy = (sh[1] - e.anchor[1]) * k;
+    tile(x, y); shadow(x, y);
+    sprite('hero.' + hid, x, y, frameOf(e, 'idle', t), flip);
+    // blaster: rotate around grip; when facing left, mirror vertically so it is never upside down
+    var px = x + ox, py = y + oy, im = imgs['blaster.' + hid];
+    if (im && im.naturalWidth) {
+      var kb = b.drawHeight / b.cell[1];
+      g.save(); g.translate(px, py); g.rotate(ang); if (flip) g.scale(1, -1);
+      g.drawImage(im, -b.anchor[0] * kb, -b.anchor[1] * kb, b.cell[0] * kb, b.cell[1] * kb);
+      if (dots && b.muzzle) { g.fillStyle = '#3af'; g.beginPath(); g.arc((b.muzzle[0] - b.anchor[0]) * kb, (b.muzzle[1] - b.anchor[1]) * kb, 2.5, 0, 7); g.fill(); }
+      g.restore();
+    }
+    dot(px, py, '#ffe000'); dot(x, y);
+  }
+  var t0 = performance.now();
+  function start() { requestAnimationFrame(loop); }
+  function loop() {
+    var t = tFix != null ? +tFix : (performance.now() - t0) / 1000;
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    g.fillStyle = '#5a9a45'; g.fillRect(0, 0, W, H);
+    g.font = '12px sans-serif';
+    ['capy', 'sparkle'].forEach(function (hid, r) {
+      var e = byId['hero.' + hid], names = Object.keys(e.anims);
+      names.forEach(function (n, i) {
+        var x = 60 + i * 105, y = 140 + r * 150;
+        tile(x, y); shadow(x, y);
+        sprite(e.id, x, y, frameOf(e, n, t), false); dot(x, y);
+        g.fillStyle = '#fff'; g.fillText(hid + ' ' + n, x - 30, y + 34);
+      });
+      // static run strip
+      var run = e.anims.run.frames;
+      run.forEach(function (f, i) {
+        var x = 60 + i * 100, y = 545 + r * 135;
+        g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(x - 50, y, 100, 2);
+        sprite(e.id, x, y, f, false); dot(x, y);
+      });
+      g.fillStyle = '#fff'; g.fillText(hid + ' run frames ' + run.join(','), 12, 560 + r * 135);
+    });
+    // aim test
+    var angs = [0, -0.6, 0.6, Math.PI, Math.PI + 0.6];
+    ['capy', 'sparkle'].forEach(function (hid, r) {
+      angs.forEach(function (a, i) { heroWithBlaster(hid, 760 + i * 105 - (i > 2 ? 0 : 0), 140 + r * 150, a, t); });
+    });
+    g.fillStyle = '#fff'; g.fillText('aim test: 0, up-right, down-right, left, down-left  (yellow = shoulder pivot, blue = muzzle)', 700, 330);
+    // logo and card
+    var L = byId['ui.logo'], li = imgs['ui.logo'];
+    if (li.naturalWidth) g.drawImage(li, 720, 380, 260, 260 * L.cell[1] / L.cell[0]);
+    var C = imgs['ui.card']; if (C.naturalWidth) g.drawImage(C, 1000, 380, 260, 260);
+    var bad = q.filter(function (e) { return !imgs[e.id].naturalWidth; }).map(function (e) { return e.id; });
+    g.fillStyle = bad.length ? '#f66' : '#cfc'; g.fillText(q.length + ' entries, ' + (bad.length ? 'MISSING: ' + bad.join(' ') : 'all images loaded'), 8, 14);
+    document.title = 'done ' + bad.length;
+    if (tFix == null) requestAnimationFrame(loop);
+  }
+})();
+</script>
+</body></html>

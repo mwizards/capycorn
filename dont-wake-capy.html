@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#263d44"><title>Don’t Wake Capy · Capycorn Arcade</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f8ecd0;color:#332c36;font:600 16px "Trebuchet MS",sans-serif}main{max-width:780px;margin:auto;padding:16px}nav,header,.scores,.meter-label,.bottom{display:flex;align-items:center;justify-content:space-between;gap:12px}nav{font-size:13px;border-bottom:1px solid #c9b99a;padding-bottom:10px}a{color:inherit}nav a{text-decoration:none}summary,button{cursor:pointer}details{position:relative}details div{position:absolute;right:0;top:24px;width:min(315px,88vw);background:#fffaf0;border:2px solid #453d3b;border-radius:12px;padding:15px;z-index:4;font-size:14px;line-height:1.55}header{margin:16px 0 12px}h1{font:900 clamp(34px,7vw,62px)/1 Georgia,serif;letter-spacing:-.06em;margin:0}#round{font-size:13px;white-space:nowrap}section{border:2px solid #38454a;border-radius:22px;overflow:hidden;background:#fffbef;box-shadow:0 5px #cdbfa3}/* Picnic board */
+.scene{position:relative;isolation:isolate;height:clamp(320px,47vh,460px);overflow:hidden;background-color:#76985b;background-image:radial-gradient(ellipse at center,#a8be76 0 2px,transparent 3px),radial-gradient(ellipse at center,#62864d 0 3px,transparent 4px);background-size:27px 19px,41px 31px}
+.blanket{position:absolute;inset:5% 4%;transform:rotate(-1.5deg);border:6px double #fff4d4;border-radius:4% 2%;box-shadow:3px 8px 0 #314a3438;background-color:#ffebcb;background-image:repeating-linear-gradient(90deg,transparent 0 21px,#d860557d 21px 42px),repeating-linear-gradient(0deg,transparent 0 21px,#d860557d 21px 42px)}
+.capy{position:absolute;left:8%;top:6%;width:43%;height:62%;object-fit:contain;transform-origin:50% 85%;animation:breathe 3s ease-in-out infinite;filter:drop-shadow(2px 6px 2px #64432d45)}
+.sleep{position:absolute;left:40%;top:17%;font:bold italic 23px Georgia;color:#403345;text-shadow:1px 2px #fff3d4;transform:rotate(-10deg)}
+.awake .capy{animation:startle .35s ease-out both}.alert .capy{animation-duration:1.4s}
+@keyframes breathe{50%{transform:rotate(-2deg) scale(1.015,.98)}}@keyframes startle{55%{transform:translateY(-13px) rotate(5deg)}}
+.basket{position:absolute;right:9%;top:17%;width:30%;height:35%;border:5px solid #79502f;border-radius:44% 44% 30% 30%;box-shadow:inset 0 0 0 5px #daa35e,0 6px #865730,2px 9px 5px #59392d55;background:repeating-linear-gradient(45deg,transparent 0 8px,#83532e66 8px 11px),repeating-linear-gradient(-45deg,#cb9152 0 8px,#e6b579 8px 12px);display:grid;align-content:center;justify-items:center;gap:4px}
+.basket strong,.snack small{background:#fff8df;border-radius:12px;padding:3px 7px;box-shadow:0 2px 2px #80493433;font-size:12px}
+#pocket{display:flex;align-items:center;justify-content:center;min-height:28px}.piece{font-size:clamp(22px,4vw,36px);line-height:1}
+.tray{position:absolute;left:7%;right:7%;bottom:10%;display:flex;justify-content:space-around;align-items:end}
+button{font:inherit;color:inherit;touch-action:manipulation}.snack{position:relative;background:none;border:0;display:grid;justify-items:center;gap:4px;padding:0;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}.snack:before{content:'';position:absolute;top:24%;width:86%;height:43%;background:#fff6d8;border:3px double #9bb9a2;border-radius:50%;box-shadow:1px 4px #a67e6666}.snack small{position:relative}.snack .food{position:relative;display:grid;place-items:center;width:60px;height:53px;font-size:42px;filter:drop-shadow(0 3px 2px #79563d50)}.snack:disabled{cursor:default}.snack.used .food,.snack.lifted .food{visibility:hidden}.snack.used small{opacity:.55}.flying{position:fixed;z-index:10;pointer-events:none;display:grid;place-items:center;font-size:43px;line-height:1;transform:translate(-50%,-50%);filter:drop-shadow(1px 4px 3px #553c3955)}#mute{background:#fff8df;border:1px solid #bcae93;border-radius:18px;padding:5px 10px;margin-left:auto}
+@media(prefers-reduced-motion:reduce){.scene .capy{animation:none}}
+.scores{background:#f4ead7;padding:9px 16px;justify-content:space-around;font-size:14px}.scores b{font-size:19px;margin-left:5px}.game{padding:16px 20px}.meter-label{font-size:14px}.meter{display:flex;gap:5px;margin:6px 0 15px}.meter i{height:10px;flex:1;background:#e6dfce;border-radius:6px}.meter .on{background:#c58635}.alert~.game .meter .on,.awake~.game .meter .on{background:#c45142}h2{font: bold 26px Georgia;margin:0}.message{margin:5px 0 12px;line-height:1.4;font-size:14px}.bottom{margin-top:14px}.bottom span{font-size:14px}.go{background:#34594e;color:white;border:0;border-radius:20px;padding:10px 18px;font-weight:bold}.go:disabled{opacity:.38}.tray[hidden]{display:none}:focus-visible{outline:3px solid #3185a0;outline-offset:2px}@media(max-width:500px){main{padding:10px}.game{padding:12px}.scene{height:320px}.snack small{padding:3px 4px}.snack small{font-size:11px}}
+</style></head><body><main>
+<nav><a href="index.html">‹ Capycorn Arcade</a><button type="button" id="mute" aria-pressed="false">Sound on</button><details><summary>How to play</summary><div>Share one screen. Take at least one snack, then sneak another or tiptoe home to bank your points. Each snack adds a random amount of noise in the range shown. At 6, Capy wakes and eats your haul. Banked points are safe. Noise carries over when you bank and resets when he wakes. Highest score after four turns each wins.</div></details></nav>
+<header><h1>Don’t Wake Capy</h1><span id="round"></span></header>
+<section><div class="scene" id="scene">
+<div class="blanket" aria-hidden="true"></div>
+<img class="capy" id="capy" src="assets/capy-reference/chill-capy.png" alt="Capy in his blue winter hat, resting on the picnic blanket">
+<i class="sleep" id="sleep" aria-hidden="true">z z z</i>
+<div class="basket" id="basket"><strong id="basketName"></strong><div id="pocket" aria-hidden="true"></div></div>
+<div class="tray" id="tray" role="group" aria-label="Snacks on the blanket"></div></div>
+<div class="scores"><span>Player 1 <b id="p1">0</b></span><span>Player 2 <b id="p2">0</b></span></div>
+<div class="game"><div class="meter-label"><strong>Noise</strong><span id="noise"></span></div><div class="meter" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div aria-live="polite"><h2 id="turn"></h2><p class="message" id="message"></p></div><div class="bottom"><span id="haul"></span><button class="go" id="go"></button></div></div></section></main>
+<script>
+const snacks=[
+ {name:'Berry',icon:'🫐',points:1,min:0,max:1},
+ {name:'Pretzel',icon:'🥨',points:3,min:1,max:2},
+ {name:'Chips',icon:'🍟',points:5,min:1,max:4}
+];
+const el=id=>document.getElementById(id);
+let scores,turn,starter=0,noise,haul,taken,phase,message,woke;
+const player=()=>(starter+turn)%2;
+const playerName=()=> 'Player '+(player()+1);
+function newTurn(){
+ haul=0;taken=new Set();phase='play';woke=false;
+ message=noise?'The last player left '+noise+' noise. Drag a snack to your basket or tap it.':'Capy is snoozing. Drag a snack to your basket or tap it.';
+}
+function newGame(){scores=[0,0];turn=0;noise=0;newTurn();render()}
+function finishTurn(){phase=turn===7?'over':'pass'}
+let moving=false, muted=false, audio, drag=null;
+function snackSound(index, loudness){
+ if(muted)return;
+ try{
+  const Context=window.AudioContext||window.webkitAudioContext;
+  audio??=new Context();audio.resume().catch(()=>{});
+  const now=audio.currentTime;
+  const pulses=[1,2,5][index];
+  for(let n=0;n<pulses;n++){
+   const start=now+n*.048, gain=audio.createGain();
+   let source;
+   if(index===0){
+    source=audio.createOscillator();source.frequency.setValueAtTime(330,start);
+    source.frequency.exponentialRampToValueAtTime(160,start+.07);
+   }else{
+    const count=Math.floor(audio.sampleRate*.08),buffer=audio.createBuffer(1,count,audio.sampleRate);
+    const samples=buffer.getChannelData(0);
+    for(let i=0;i<count;i++)samples[i]=Math.random()*2-1;
+    source=audio.createBufferSource();source.buffer=buffer;
+   }
+   gain.gain.setValueAtTime(.035+loudness*.017,start);
+   gain.gain.exponentialRampToValueAtTime(.001,start+.08);
+   source.connect(gain);gain.connect(audio.destination);source.start(start);source.stop(start+.09);
+  }
+ }catch{/* Play continues on devices without audio output. */}
+}
+el('mute').onclick=()=>{muted=!muted;el('mute').textContent=muted?'Sound off':'Sound on';el('mute').setAttribute('aria-pressed',String(muted))};
+function center(node){const r=node.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+function token(icon,point){
+ const node=document.createElement('span');node.className='flying';node.ariaHidden='true';node.textContent=icon;
+ node.style.left=point.x+'px';node.style.top=point.y+'px';document.body.append(node);return node;
+}
+async function fly(node,to){
+ const from=center(node), dx=to.x-from.x,dy=to.y-from.y;
+ try{
+  const animation=node.animate([
+   {transform:'translate(-50%,-50%)'},
+   {transform:'translate(-50%,-50%) translate('+dx*.5+'px,'+(dy*.5-25)+'px) rotate(-12deg)'},
+   {transform:'translate(-50%,-50%) translate('+dx+'px,'+dy+'px) scale(.72)'}
+  ],{duration:matchMedia('(prefers-reduced-motion: reduce)').matches?1:470,easing:'ease-in-out'});
+  await animation.finished;
+ }finally{node.remove()}
+}
+async function sneak(index,piece){
+ if(moving||phase!=='play'||taken.has(index)){piece?.remove();return}
+ moving=true;
+ const snack=snacks[index], sound=snack.min+Math.floor(Math.random()*(snack.max-snack.min+1));
+ piece??=token(snack.icon,center(buttons[index].querySelector('.food')));
+ taken.add(index);buttons[index].classList.add('lifted');el('go').disabled=true;
+ snackSound(index,sound);
+ await fly(piece,center(el('pocket')));
+ noise=Math.min(6,noise+sound);
+ if(noise===6){
+  woke=true;el('scene').className='scene awake';el('sleep').textContent='!';
+  const mouth=center(el('capy'));mouth.x-=el('capy').clientHeight*.12;
+  const origin=center(el('pocket'));el('pocket').replaceChildren();
+  await Promise.all([...taken].map((n,i)=>fly(token(snacks[n].icon,{x:origin.x+18*(i-1),y:origin.y}),mouth)));
+  haul=0;message=playerName()+' woke Capy! He ate this turn’s snacks.';finishTurn();
+ }else{
+  haul+=snack.points;message=snack.name+' added '+sound+' noise. '+(taken.size===3?'Your basket is full. Tiptoe home!':'Sneak another or tiptoe home.');
+ }
+ moving=false;render();
+}
+function advance(){
+ if(moving||drag)return;
+ if(phase==='over'){starter=1-starter;newGame();return}
+ if(phase==='pass'){if(woke)noise=0;turn++;newTurn()}
+ else{if(!taken.size)return;scores[player()]+=haul;message=playerName()+' banked '+haul+' points. The noise stays at '+noise+'.';haul=0;finishTurn()}
+ render();
+}
+const buttons=snacks.map((s,i)=>{
+ const b=document.createElement('button');b.className='snack';b.type='button';
+ b.innerHTML='<span class="food" aria-hidden="true">'+s.icon+'</span><small>'+s.points+' pt'+(s.points===1?'':'s')+' · '+s.min+'–'+s.max+' noise</small>';
+ b.setAttribute('aria-label',s.name+', '+s.points+' points, '+s.min+' to '+s.max+' noise');
+ b.onclick=e=>{if(e.detail===0)sneak(i)};
+ b.onpointerdown=e=>{
+  if(moving||drag||b.disabled||e.button!==0)return;
+  b.setPointerCapture(e.pointerId);drag={id:e.pointerId,x:e.clientX,y:e.clientY,node:null};
+ };
+ b.onpointermove=e=>{
+  if(drag?.id!==e.pointerId)return;
+  if(!drag.node&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<6)return;
+  drag.node??=token(s.icon,{x:e.clientX,y:e.clientY});
+  drag.node.style.left=e.clientX+'px';drag.node.style.top=e.clientY+'px';b.classList.add('lifted');
+ };
+ b.onpointerup=e=>{
+  if(drag?.id!==e.pointerId)return;
+  const piece=drag.node;drag=null;b.classList.remove('lifted');
+  const r=el('basket').getBoundingClientRect();
+  if(!piece||(e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom))sneak(i,piece);
+  else fly(piece,center(b.querySelector('.food')));
+ };
+ b.onlostpointercapture=()=>{if(drag){drag.node?.remove();drag=null;b.classList.remove('lifted')}};
+ el('tray').append(b);return b;
+});
+function render(){
+ el('round').textContent='Round '+(Math.floor(turn/2)+1)+' / 4';
+ el('p1').textContent=scores[0];el('p2').textContent=scores[1];
+ el('scene').className='scene '+(woke?'awake':noise>=4?'alert':'');
+ el('sleep').textContent=woke?'!':noise>=4?'…':'z z z';
+ el('noise').textContent=noise+' / 6 to wake';document.querySelectorAll('.meter i').forEach((bar,i)=>bar.className=i<noise?'on':'');
+ let heading=playerName()+'’s turn';
+ if(phase==='pass')heading='Pass to Player '+(2-player());
+ if(phase==='over')heading=scores[0]===scores[1]?'A picnic tie!':'Player '+(scores[0]>scores[1]?1:2)+' wins!';
+ el('turn').textContent=heading;el('message').textContent=message;
+ el('basketName').textContent=playerName()+'’s basket';
+ el('pocket').replaceChildren();
+ if(!woke)for(const i of taken){const piece=document.createElement('span');piece.className='piece';piece.textContent=snacks[i].icon;el('pocket').append(piece)}
+ buttons.forEach((b,i)=>{b.disabled=phase!=='play'||taken.has(i);b.classList.toggle('used',taken.has(i));b.classList.remove('lifted')});
+ el('haul').textContent=phase==='play'?'In hand: '+haul+' pts':phase==='over'?'Final score: '+scores.join(' – '):woke?'Capy will settle back to sleep.':'Shh… Capy is still asleep.';
+ el('go').disabled=phase==='play'&&!taken.size;
+ el('go').textContent=phase==='over'?'Play again':phase==='pass'?'I’m ready':'Tiptoe home';
+}
+el('go').onclick=advance;newGame();
+</script></body></html>

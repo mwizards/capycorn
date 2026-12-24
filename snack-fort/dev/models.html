@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Snack Fort - model line-up (dev)</title>
+<!-- Models lane dev page. ?view=
+     lineup   the whole cast from the game's camera (kinds=capy,boss pitch=52 deg, dist=17, fov .8); act= hat= wind=1 yaw=<deg heading> night=1
+     close    the same cast, near and lower
+     sheet    every act of one character in a grid: kind=tiptoe (or capy, sparkle), at=0.5 (part of the act), wind=1, hat=
+     strip    one act over time: kind= act= n=10 len=
+     toys     every piece at rest; anim  toy=<id> over k 0..1; toysat  k=<0..1> all toys at that phase
+     icons    X.icon and X.face at size= css px (default 72)
+     live=1 keeps running (acts loop) instead of showing a fixed moment -->
+<style>
+  html, body { margin: 0; height: 100%; background: #9fd0ff; overflow: hidden; font: 800 13px ui-rounded, "Trebuchet MS", sans-serif; }
+  canvas#c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #p { position: fixed; inset: 0; display: none; flex-wrap: wrap; gap: 10px; padding: 14px; align-content: flex-start; background: #ffe9b8; overflow: auto; }
+  #p figure { margin: 0; text-align: center; background: #fff7e0; border-radius: 14px; padding: 5px; }
+  #p canvas { display: block; margin: auto; }
+  .lab { position: fixed; color: #fff; text-shadow: 0 2px 0 #2b1d14, 0 -1px 0 #2b1d14, 2px 0 0 #2b1d14, -2px 0 0 #2b1d14; transform: translate(-50%, 0); }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="p"></div>
+<script src="../core.js"></script>
+<script src="../../snack-rally/gl.js"></script>
+<script src="../models.js"></script>
+<script>
+(function () {
+  var q = {}; location.search.replace(/^\?/, '').split('&').forEach(function (kv) { var i = kv.indexOf('='); if (kv) q[kv.slice(0, i < 0 ? kv.length : i)] = i < 0 ? '1' : decodeURIComponent(kv.slice(i + 1)); });
+  var X = SF.models, view = q.view || 'lineup', RA = ['wait', 'walk', 'door', 'push', 'squeeze', 'clamber', 'drop', 'float', 'jump', 'dig', 'fly', 'land', 'stuck', 'bathe', 'hop', 'slide', 'sink', 'pipe', 'grab', 'sleep', 'giggle', 'run', 'trip', 'refuse'];
+  var HA = ['idle', 'walk', 'hop', 'fall', 'fly', 'stuck', 'bathe', 'slide', 'sink', 'pipe', 'nap', 'bubble', 'swing'], CAST = q.kinds ? q.kinds.split(',') : ['capy', 'sparkle'].concat(SF.RAIDER_IDS);
+  var LEN = { fly: 0.9, land: 0.5, hop: 0.45, jump: 0.6, trip: 2.4, dig: 2.5, pipe: 0.4, stuck: 3, bathe: 4, refuse: 0.8, grab: 1, giggle: 0.9, sink: 0.8, swing: 0.35, nap: 1.5, sleep: 40, door: 1.6, push: 2 };
+  if (view === 'icons') {
+    var p = document.getElementById('p'), sz = +(q.size || 72), D = window.devicePixelRatio || 1; p.style.display = 'flex';
+    var add = function (c, n) { var f = document.createElement('figure'), t = document.createElement('div'); c.style.width = c.style.height = sz + 'px'; f.appendChild(c); t.textContent = n; f.appendChild(t); p.appendChild(f); }, t0 = performance.now();
+    ['stand'].concat(SF.TRAY, ['cake', 'moonnap', 'pillow']).forEach(function (id) { add(X.icon(id, sz * D), id); });
+    window.__ms = [performance.now() - t0]; t0 = performance.now();
+    CAST.forEach(function (k) { [null].concat(q.moods ? ['happy', 'wide', 'heart', 'dizzy', 'sleep', 'bath', 'grumpy'] : []).forEach(function (m) { add(X.face(k, sz * D, m), m || k); }); }); window.__ms.push(performance.now() - t0);
+    return;
+  }
+  var G = SR.gl, m4 = G.m4; if (!G.init(document.getElementById('c'), { dprCap: 2 })) return; X.init(G);
+  var night = +(q.night || 0), mix = function (a, b) { return a.map(function (v, i) { return v + (b[i] - v) * night; }); };
+  G.setLight({ dir: mix([0.5, 0.74, 0.45], [-0.35, 0.8, 0.45]), color: mix([0.80, 0.75, 0.64], [0.30, 0.36, 0.56]), sky: mix([0.46, 0.50, 0.58], [0.30, 0.35, 0.58]), ground: mix([0.33, 0.30, 0.28], [0.20, 0.20, 0.34]) });
+  G.setSky({ top: mix([0.34, 0.63, 0.96], [0.07, 0.09, 0.25]), horizon: mix([0.80, 0.91, 1.0], [0.24, 0.25, 0.46]), bottom: mix([0.45, 0.74, 0.86], [0.13, 0.16, 0.33]), sun: false, clouds: false });
+  G.setFog([0.8, 0.9, 1], 60, 200); G.setOutline({ color: mix([0.20, 0.12, 0.09], [0.07, 0.06, 0.16]), thickness: 0.035, maxPx: 3 });
+  var tint = mix([1, 1, 1], [1.7, 1.55, 1.3]), gb = G.builder(); for (var gx = -20; gx < 20; gx++) for (var gz = -20; gz < 20; gz++) gb.quad({ size: [1, 1], at: [gx + 0.5, -0.004, gz + 0.5], color: (gx + gz) & 1 ? [0.52, 0.80, 0.37] : [0.58, 0.85, 0.42] });
+  var ground = gb.build({ outline: false }), cam = G.camera({ fov: +(q.fov || 0.8), near: 0.5, far: 200 }), M = m4.create(), items = [], pitch, dist, tgt, step = 1;
+  function lab(s, x, y, z) { var d = document.createElement('div'); d.className = 'lab'; d.textContent = s; document.body.appendChild(d); labs.push([d, [x, y, z]]); } var labs = [];
+  function who(kind, act, a, len, x, z, extra) {
+    var hero = kind === 'capy' || kind === 'sparkle', r = Object.assign({ kind: kind, who: kind, uid: items.length + 1, act: act, actT: a, actLen: len, windup: q.wind === '1', still: false }, extra || {});
+    var ps = { x: x, y: act === 'fly' || act === 'drop' || act === 'float' || act === 'fall' || act === 'jump' ? 0.35 : 0, z: z, heading: +(q.yaw || 25) * Math.PI / 180, time: 0, dt: 1 / 60, tint: tint, hat: q.hat || null, key: hero ? 'k' + items.length : null };
+    items.push(function (t, dt) { if (q.live) { r.actT = (a + t) % len; r.swingT = act === 'swing' ? r.actT : 9; } ps.time = t + (q.live ? 0 : a); ps.dt = dt; (hero ? X.hero : X.raider)(G, r, ps); G.shadow(x, 0, z, X.shadowR[kind], 0.4); });
+  }
+  function toy(id, x, z, k, o, rot) { items.push(function (t) { if (id === 'stand') X.stand(G, x, 0, z, +(q.cakes || 8), t, tint); else if (id === 'cake') X.cake(G, x, 0, z, t); else X.toy(G, id, x, 0, z, rot || 0, q.live ? (t * 0.4 + k) % 1 : k, t, tint, o); G.shadow(x, 0, z, 0.5, 0.3); }); }
+  if (view === 'lineup' || view === 'close') {
+    var far = view === 'lineup'; pitch = +(q.pitch || (far ? 52 : 28)); dist = +(q.dist || (far ? 17 : 8.5)); tgt = [0, far ? 0 : 0.45, 0];
+    CAST.forEach(function (k, i) { var hero = k === 'capy' || k === 'sparkle'; who(k, q.act || (hero ? 'idle' : 'wait'), +(q.a || 0.35), +(q.len || LEN[q.act] || 1), (i - (CAST.length - 1) / 2) * (far ? 1.25 : 1.12), 0, { cake: q.cake === '1' && !hero, wants: q.wants ? 1 : null }); if (!far) lab(k, (i - (CAST.length - 1) / 2) * 1.12, 0, 0.55); });
+    if (far) { ['tramp', 'bath', 'whoopee', 'honey', 'glove', 'soap', 'bed', 'trapdoor', 'pipe'].forEach(function (id, i) { toy(id, (i - 4) * 1.25, 1.8, 0, null, q.rot ? +q.rot : 1); }); ['ramp', 'door', 'window', 'fence', 'flowers', 'lantern', 'flag', 'stand', 'cake'].forEach(function (id, i) { toy(id, (i - 4) * 1.25, -1.9, 0); }); }
+  } else if (view === 'sheet') {
+    var kind = q.kind || 'tiptoe', acts = kind === 'capy' || kind === 'sparkle' ? HA : RA, cols = 8, list = acts.slice(); if (kind !== 'capy' && kind !== 'sparkle') list.push('cake', 'heart');
+    pitch = +(q.pitch || 34); dist = +(q.dist || 14.5); tgt = [0, 0.2, 0.2];
+    list.forEach(function (a, i) { var x = (i % cols - (cols - 1) / 2) * 1.5, z = (Math.floor(i / cols) - (Math.ceil(list.length / cols) - 1) / 2) * 2.1, len = LEN[a] || 1, A = a === 'cake' || a === 'heart' ? 'walk' : a; if (a === 'bathe') toy('bath', x, z, 0.4); if (a === 'sleep') toy('bed', x, z, 0.4); if (a === 'stuck') toy('honey', x, z, 0.4); who(kind, A, len > 20 ? 2 : len * +(q.at || 0.5), len, x, z, { cake: a === 'cake', wants: a === 'heart' ? 1 : null }); lab(a, x, 0, z + 0.55); });
+  } else if (view === 'strip') {
+    var n = +(q.n || 10), L = +(q.len || LEN[q.act] || 1); pitch = +(q.pitch || 24); dist = +(q.dist || 11); tgt = [0, 0.5, 0]; for (var i = 0; i < n; i++) { who(q.kind || 'tiptoe', q.act || 'walk', L * (i + 0.02) / n, L, (i - (n - 1) / 2) * 1.2, 0, { swingT: q.act === 'swing' ? L * i / n : 9 }); lab((L * i / n).toFixed(2), (i - (n - 1) / 2) * 1.2, 0, 0.6); }
+  } else {
+    var ids = view === 'anim' ? null : view === 'toysat' ? SF.TOYS.concat(['door', 'flag', 'flowers', 'lantern']) : ['stand', 'ramp', 'door', 'window', 'fence', 'flowers', 'lantern', 'flag', 'tramp', 'bath', 'whoopee', 'honey', 'glove', 'soap', 'bed', 'trapdoor', 'pipe', 'cake']; pitch = +(q.pitch || 34); dist = +(q.dist || 11.5); tgt = [0, 0.2, 0];
+    if (ids) ids.forEach(function (id, i) { var x = (i % 6 - 2.5) * 1.6, z = (Math.floor(i / 6) - 1) * 1.9; toy(id, x, z, +(q.k || 0), q.variant ? { variant: +q.variant } : null, +(q.rot || 0)); lab(id, x, 0, z + 0.62); });
+    else for (i = 0; i < 10; i++) { toy(q.toy || 'tramp', (i % 5 - 2) * 2.1, (i < 5 ? -1 : 1) * 1.1, i / 10, null, +(q.rot || 0)); lab('k ' + i / 10, (i % 5 - 2) * 2.1, 0, (i < 5 ? -1 : 1) * 1.1 + 0.65); }
+    if (view === 'toys' && q.extra) { items.length = 0; labs.forEach(function (l) { l[0].remove(); }); labs = []; items.push(function (t) { X.balloon(G, -2.5, 1, 0, [-3.5, 1, 0], 1, t, tint); X.bush(G, { bush: [1.5, 0.5], dir: 1 }, +(q.shake || 1), tint, t); X.toy(G, 'window', -2.5, 0, 0, 0, 0, t, tint, { variant: 1 }); for (var f = 0; f < 5; f++) X.toy(G, 'flag', 3 + (f % 3) * 1, 0, f < 3 ? -0.6 : 0.8, 0, 0, t, tint, { variant: f, col: SF.COLORS[2 + f] }); }); }
+  }
+  var T = 0, fr = 0, cpu = 0;
+  function frame() {
+    var dt = 1 / 60; T += dt; if (!q.live && fr > 40) { requestAnimationFrame(frame); return; } fr++;
+    G.beginFrame(T); G.draw(ground, null, { outline: false, tint: mix([1, 1, 1], [0.8, 0.85, 1]) }); var a = performance.now(); for (var i = 0; i < items.length; i++) items[i](q.live ? T : 1.0, dt); cpu += performance.now() - a;
+    var pr = pitch * Math.PI / 180, yw = +(q.cyaw || 0) * Math.PI / 180; cam.lookAt([tgt[0] + Math.sin(yw) * Math.cos(pr) * dist, tgt[1] + Math.sin(pr) * dist, tgt[2] + Math.cos(yw) * Math.cos(pr) * dist], tgt, [0, 1, 0]); G.render(cam); G.endFrame();
+    window.__stats = { draws: G.stats.drawCalls, tris: G.stats.triangles, cpuMs: +(cpu / fr).toFixed(3), frames: fr, glErr: G.glError() };
+    if (fr === 2) labs.forEach(function (l) { var s = cam.project(l[1]); l[0].style.left = s.x + 'px'; l[0].style.top = s.y + 'px'; });
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>

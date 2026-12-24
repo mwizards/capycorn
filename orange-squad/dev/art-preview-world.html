@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Orange Squad - world art preview</title>
+<style>html,body{margin:0;background:#2a2238;color:#fff;font:12px sans-serif}canvas{display:block}</style>
+</head><body>
+<canvas id="c"></canvas>
+<script src="../art/world.js"></script>
+<script>
+// Preview of orange-squad/art/world.js: every prop stands on an isometric grass map at game size (zoom 1),
+// anchors marked with a red dot (add ?dots=0 to hide), fences laid along tile edges, item icons in a row, a 90 px hero-height bar for scale.
+(function () {
+  var q = SQ.artQueue, byId = {}, imgs = {}, left = q.length;
+  var dots = !/dots=0/.test(location.search), Z = +(location.search.match(/zoom=([\d.]+)/) || [0, 1])[1];
+  var W = 1200, H = 860, c = document.getElementById('c'), g = c.getContext('2d');
+  c.width = W * 2; c.height = H * 2; c.style.width = W + 'px'; c.style.height = H + 'px';
+  q.forEach(function (e) { byId[e.id] = e; var im = new Image(); im.onload = im.onerror = function () { if (--left === 0) draw(); }; im.src = '../../' + e.src; imgs[e.id] = im; });
+  var OX = 600, OY = 130;
+  function P(x, y) { return [OX + (x - y) * 40 * Z, OY + (x + y) * 20 * Z]; }
+  function sprite(id, x, y, frame, flip) {
+    var e = byId[id], im = imgs[id]; if (!im || !im.naturalWidth) { var p0 = P(x, y); g.fillStyle = '#f0f'; g.fillRect(p0[0] - 10, p0[1] - 30, 20, 30); return; }
+    var p = P(x, y), k = e.drawHeight / e.cell[1] * Z, cols = Math.floor(im.naturalWidth / e.cell[0]);
+    var f = frame || 0, sx = (f % cols) * e.cell[0], sy = Math.floor(f / cols) * e.cell[1];
+    g.save(); g.translate(p[0], p[1]); if (flip) g.scale(-1, 1);
+    // soft shadow like the game would draw
+    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.ellipse(0, 0, (e.footprint || 0.6) * 40 * Z * 0.7, (e.footprint || 0.6) * 20 * Z * 0.7, 0, 0, Math.PI * 2); g.fill();
+    g.drawImage(im, sx, sy, e.cell[0], e.cell[1], -e.anchor[0] * k, -e.anchor[1] * k, e.cell[0] * k, e.cell[1] * k);
+    g.restore();
+    if (dots) { g.fillStyle = '#ff2030'; g.beginPath(); g.arc(p[0], p[1], 2.5, 0, 7); g.fill(); }
+  }
+  function draw() {
+    g.setTransform(2, 0, 0, 2, 0, 0);
+    g.fillStyle = '#2a2238'; g.fillRect(0, 0, W, H);
+    for (var x = 0; x < 14; x++) for (var y = 0; y < 14; y++) {
+      var a = P(x - 0.5, y - 0.5), b = P(x + 0.5, y - 0.5), cc = P(x + 0.5, y + 0.5), d = P(x - 0.5, y + 0.5);
+      g.fillStyle = (x + y) % 2 ? '#7dbb58' : '#76b452'; g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(b[0], b[1]); g.lineTo(cc[0], cc[1]); g.lineTo(d[0], d[1]); g.closePath(); g.fill();
+      g.strokeStyle = 'rgba(0,0,0,0.08)'; g.stroke();
+    }
+    // things to place: [id, x, y, frame]; fences: along tile edges
+    var list = [
+      ['prop.orangeTree', 2, 2], ['prop.pine', 4, 1], ['prop.orangeTree', 1, 5], ['prop.bush', 6, 2], ['prop.boulder', 7, 4], ['prop.crate', 3, 4], ['prop.crate', 3, 5], ['prop.hay', 5, 6],
+      ['prop.tent', 9, 2], ['prop.banner', 11, 2], ['prop.cannon', 10, 5], ['prop.cage', 7, 8, 0], ['prop.cage', 10, 8, 1],
+      ['prop.hideout', 2, 9, 0], ['prop.hideout', 5, 11, 1], ['prop.lantern', 8, 11], ['prop.picnic', 11, 11]
+    ];
+    // fenceA along world x: pieces centred on (x+0.5, y-0.5)... a run along the edge y = 6.5 from x=7.5..11.5 ; fenceB along world y on edge x = 0.5
+    for (var i = 0; i < 4; i++) list.push(['prop.fenceA', 2 + i, 13.5]);
+    for (var j = 0; j < 4; j++) list.push(['prop.fenceB', 0.5, 9 + j]);
+    list.sort(function (p, q2) { return (p[1] + p[2]) - (q2[1] + q2[2]); });
+    list.forEach(function (t) { sprite(t[0], t[1], t[2], t[3]); });
+    // hero scale bar next to the first tree
+    var h = P(3, 1.2); g.fillStyle = 'rgba(80,140,255,0.55)'; g.fillRect(h[0] - 18, h[1] - 90 * Z, 36, 90 * Z); g.fillStyle = '#fff'; g.fillText('hero 90', h[0] - 18, h[1] - 92 * Z);
+    // items row
+    var it = byId['item.sheet'], im = imgs['item.sheet'];
+    g.fillStyle = 'rgba(0,0,0,0.35)'; g.fillRect(0, H - 70, W, 70);
+    if (it && im.naturalWidth) Object.keys(it.names).forEach(function (n, k) {
+      var f = it.names[n], cols = Math.floor(im.naturalWidth / it.cell[0]), s = it.drawHeight / it.cell[1];
+      var x = 40 + k * 86, y = H - 18;
+      g.drawImage(im, (f % cols) * it.cell[0], Math.floor(f / cols) * it.cell[1], it.cell[0], it.cell[1], x - it.anchor[0] * s, y - it.anchor[1] * s, it.cell[0] * s, it.cell[1] * s);
+      g.fillStyle = '#fff'; g.fillText(n, x - 20, H - 4);
+    });
+    var bad = q.filter(function (e) { return !imgs[e.id].naturalWidth; }).map(function (e) { return e.id; });
+    g.fillStyle = bad.length ? '#f66' : '#cfc'; g.fillText(q.length + ' entries, ' + (bad.length ? 'MISSING: ' + bad.join(' ') : 'all images loaded'), 8, 14);
+    document.title = 'done ' + bad.length;
+  }
+})();
+</script>
+</body></html>

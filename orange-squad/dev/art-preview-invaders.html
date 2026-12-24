@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Orange Squad - invader art preview</title>
+<style>
+  html, body { margin: 0; background: #5f9e3c; font: 13px/1.2 system-ui, sans-serif; color: #fff; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script src="../art/invaders.js"></script>
+<script>
+// Dev-only preview: plays every animation of every invader sheet at game size on grass,
+// marks the anchor (feet point) with a cross, and lists every frame below. ?t=<seconds> freezes time.
+(function () {
+  var q = (globalThis.SQ && SQ.artQueue) || [];
+  var params = new URLSearchParams(location.search);
+  var freeze = params.has('t') ? parseFloat(params.get('t')) : null;
+  var W = 1900, H = 1500, dpr = Math.min(2, window.devicePixelRatio || 1);
+  var cv = document.getElementById('c'), cx = cv.getContext('2d');
+  cv.width = W * dpr; cv.height = H * dpr; cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  var imgs = {}, status = {};
+  q.forEach(function (e) {
+    var im = new Image();
+    im.onload = function () { status[e.id] = 'ok ' + im.naturalWidth + 'x' + im.naturalHeight; };
+    im.onerror = function () { status[e.id] = 'MISSING'; };
+    im.src = '../../' + e.src;
+    imgs[e.id] = im;
+  });
+  function drawFrame(e, f, x, y, flip) {
+    var im = imgs[e.id]; if (!im || !im.naturalWidth) return;
+    var cols = Math.floor(im.naturalWidth / e.cell[0]);
+    var sx = (f % cols) * e.cell[0], sy = Math.floor(f / cols) * e.cell[1];
+    var s = e.drawHeight / e.cell[1];
+    cx.save(); cx.translate(x, y); if (flip) cx.scale(-1, 1);
+    // ground shadow under the feet point
+    cx.fillStyle = 'rgba(0,0,0,0.18)'; cx.beginPath(); cx.ellipse(0, 0, e.cell[0] * s * 0.3, e.cell[0] * s * 0.07, 0, 0, Math.PI * 2); cx.fill();
+    cx.drawImage(im, sx, sy, e.cell[0], e.cell[1], -e.anchor[0] * s, -e.anchor[1] * s, e.cell[0] * s, e.cell[1] * s);
+    cx.restore();
+    cx.strokeStyle = '#ff2'; cx.lineWidth = 1; cx.beginPath();
+    cx.moveTo(x - 5, y); cx.lineTo(x + 5, y); cx.moveTo(x, y - 5); cx.lineTo(x, y + 5); cx.stroke();
+  }
+  function frameAt(a, t) {
+    var n = Math.floor(t * a.fps);
+    return a.frames[a.loop ? n % a.frames.length : Math.min(n % (a.frames.length + 2), a.frames.length - 1)];
+  }
+  var t0 = performance.now();
+  function draw() {
+    var t = freeze != null ? freeze : (performance.now() - t0) / 1000;
+    cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.fillStyle = '#6fb04a'; cx.fillRect(0, 0, W, H);
+    // faint iso tile grid for scale (80x40 diamonds)
+    cx.strokeStyle = 'rgba(255,255,255,0.08)';
+    for (var gx = -W; gx < W * 2; gx += 80) { cx.beginPath(); cx.moveTo(gx, 0); cx.lineTo(gx + H * 2, H); cx.moveTo(gx, 0); cx.lineTo(gx - H * 2, H); cx.stroke(); }
+    var y = 10;
+    q.forEach(function (e) {
+      y += e.drawHeight * e.anchor[1] / e.cell[1] + 10;
+      cx.fillStyle = '#fff'; cx.font = 'bold 14px system-ui'; cx.fillText(e.id + '  ' + (status[e.id] || 'loading'), 12, y - (e.drawHeight * e.anchor[1] / e.cell[1]) + 4);
+      var x = 110;
+      Object.keys(e.anims).forEach(function (k) {
+        var a = e.anims[k];
+        drawFrame(e, frameAt(a, t), x, y, false);
+        cx.fillStyle = '#fff'; cx.font = '12px system-ui'; cx.fillText(k + ' [' + a.frames.join(',') + '] ' + a.fps + 'fps', x - 50, y + 18);
+        x += e.cell[0] * e.drawHeight / e.cell[1] + 20;
+      });
+      drawFrame(e, frameAt(e.anims.run, t), x + 20, y, true);
+      cx.fillStyle = '#fff'; cx.fillText('run, flipped', x - 20, y + 18);
+      y += e.drawHeight * (1 - e.anchor[1] / e.cell[1]) + 34;
+    });
+    y += 20;
+    // every frame, small, in order (anchor crosses show the shared baseline)
+    q.forEach(function (e) {
+      var im = imgs[e.id]; if (!im || !im.naturalWidth) return;
+      var n = Math.floor(im.naturalWidth / e.cell[0]) * Math.floor(im.naturalHeight / e.cell[1]);
+      var s = 0.55, w = e.cell[0] * e.drawHeight / e.cell[1] * s;
+      var ee = { id: e.id, cell: e.cell, anchor: e.anchor, drawHeight: e.drawHeight * s };
+      y += ee.drawHeight * e.anchor[1] / e.cell[1];
+      for (var i = 0; i < n; i++) drawFrame(ee, i, 60 + i * (w + 4), y, false);
+      cx.fillStyle = '#fff'; cx.fillText(e.id + ' frames 0..' + (n - 1), 12, y + 16);
+      y += ee.drawHeight * (1 - e.anchor[1] / e.cell[1]) + 28;
+    });
+    if (freeze == null) requestAnimationFrame(draw);
+  }
+  var tries = 0;
+  (function wait() { if (Object.keys(status).length < q.length && tries++ < 200) return setTimeout(wait, 20); draw(); document.title += ' [' + JSON.stringify(status) + ']'; })();
+})();
+</script>
+</body>
+</html>

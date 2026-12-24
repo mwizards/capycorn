@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Gulp! stage</title>
+<!-- Work bench for the drawing files. Real GU.rules states and events, no game.js, no save.
+     ?size=phone|tablet|side|wide  ?t=7d (a table id, "roll8" or "9x10")  ?look=clear|edge|cloudy  ?place=0|1|2
+     ?stub=1 plain heads and table instead of guests.js and scene.js   ?only=jelly nothing but jelly   ?sheet=1 every pose on one page
+     In the console and in scripts: ST.pause(true); ST.load('7d', 'clear'); ST.act.best(); ST.tick(200) -->
+<style>
+  * { box-sizing: border-box } html, body { margin: 0; height: 100%; background: #26303a; color: #eef; font: 600 13px system-ui, sans-serif }
+  body { display: flex } #bar { width: 236px; padding: 10px; overflow: auto; flex: none; background: #1b232b } #bar h4 { margin: 12px 0 5px; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #9fb4c8 }
+  #bar button, #bar select { font: inherit; color: #fff; background: #3a4a5a; border: 0; border-radius: 7px; padding: 6px 9px; margin: 0 3px 4px 0; cursor: pointer } #bar button:active { background: #ff5f96 } #bar button.on { background: #ff5f96 }
+  #room { flex: 1; display: grid; place-items: center; overflow: auto; padding: 12px } canvas { background: #fff; touch-action: none; border-radius: 14px; display: block } #log { font: 11px ui-monospace, monospace; white-space: pre-wrap; color: #9fd; min-height: 60px }
+  body.bare #bar { display: none } body.bare #room { padding: 0; display: block } body.bare canvas { border-radius: 0 }
+  #sheet { display: flex; flex-wrap: wrap; gap: 10px; padding: 10px } #sheet figure { margin: 0 } #sheet figcaption { padding: 4px 2px }
+</style></head><body>
+<div id="bar"></div><div id="room"><canvas id="cv"></canvas></div>
+<script>
+const Q = new URLSearchParams(location.search), FILES = 'core solve rules learn levels layout knife buddies jelly guests scene audio show'.split(' '), MISSING = [];
+const load = f => new Promise(ok => { const s = document.createElement('script'); s.src = '../' + f + '.js'; s.onload = () => ok(); s.onerror = () => { MISSING.push(f); ok(); }; document.head.append(s); });
+// the heads live one folder up from here
+const realImage = window.Image, src = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+Object.defineProperty(HTMLImageElement.prototype, 'src', { get: src.get, set(v) { src.set.call(this, /^(\.\/)?assets\//.test(v) ? '../../' + v : v); } });
+
+(async () => {
+  for (const f of FILES) await load(f);
+  const GU = globalThis.GU, R = GU.rules, J = GU.jelly, $ = s => document.querySelector(s), cv = $('#cv'), g = cv.getContext('2d'), only = Q.get('only') === 'jelly', stub = Q.get('stub') === '1' || only;
+  const told = {}, safe = (name, fn) => { try { return fn(); } catch (e) { if (!told[name]) { told[name] = 1; console.error(name, e); } } };
+  let X = null, L = null, place = +(Q.get('place') || 0), look = Q.get('look') || 'clear', slow = 1, paused = false, now = 0, size = Q.get('size') || 'phone', spec = Q.get('t') || '7d', knife = null, pull = null, box = null;
+  const SIZES = { phone: [390, 844, { t: 47, r: 0, b: 34, l: 0 }], tablet: [1180, 820, { t: 24, r: 0, b: 20, l: 0 }], side: [844, 390, { t: 0, r: 47, b: 21, l: 47 }], wide: [1440, 800, { t: 0, r: 0, b: 0, l: 0 }] };
+
+  // ---- stand-ins, so the jelly can be looked at alone
+  const face = {}, stubGuests = (() => {
+    const M = { capy: [.68, .41], waddles: [.575, .4], doodle: [.52, .33], coincat: [.545, .425], sparkle: [.62, .47], squeak: [.47, .46], biscuit: [.64, .435], momo: [.45, .37], dash: [.605, .385], boss: [.63, .335] }, X0 = { capy: .6, waddles: .48, doodle: .47, coincat: .5, sparkle: .55, squeak: .47, biscuit: .54, momo: .5, dash: .53, boss: .55 };
+    let a = [], LL = null; const pic = w => face[w] || (face[w] = Object.assign(new Image(), { src: 'assets/snack-rally/racers/' + w + '.png' }));
+    const G = { set: (l, L2) => { LL = L2; a = l.map(q => ({ who: q.who, n: q.n, text: q.same ? '=' : '' + q.n, open: 0, to: 0, t: null })); }, layout: L2 => { LL = L2; }, plate: (i, t, b) => { if (a[i]) { a[i].text = t; a[i].bit = b; } }, next: (q, z) => { a = [q, z].filter(Boolean).map(k => ({ who: k.who, n: k.n, text: '' + k.n, open: 0, to: 0, t: null })); }, open: (i, v) => { if (a[i]) a[i].to = v; }, eat() {}, chip() {}, face() {}, hats() {}, shout() {}, burp() {}, hum() {}, ready() {},
+      tongue: (i, x, y) => { if (a[i]) a[i].t = x === null ? null : [x, y]; }, mouth: i => { const h = LL.heads[i] || LL.heads[0], w = (a[i] || a[0]).who, m = M[w]; return { x: h.x + (m[0] - X0[w]) * h.s, y: h.y + (m[1] - .53) * h.s }; },
+      at: (x, y) => a.findIndex((q, i) => { const h = LL.heads[i]; return h && Math.abs(x - h.x) < h.s * .35 && y > h.y - h.s * .5 && y < h.y; }), plateAt: () => -1, step: dt => a.forEach(q => { q.open += (q.to - q.open) * Math.min(1, dt / 60); }),
+      drawHeads: c => a.forEach((q, i) => { const h = LL.heads[i], p = pic(q.who); if (!p.naturalWidth) return; c.save(); c.beginPath(); c.rect(0, 0, LL.W, h.y); c.clip(); c.drawImage(p, h.x - X0[q.who] * h.s, h.y - .53 * h.s, h.s, h.s); if (q.open > .05) { const m = G.mouth(i); c.beginPath(); c.ellipse(m.x, m.y, h.s * .08 * (0.4 + q.open * .6), h.s * .08 * q.open, 0, 0, 7); c.fillStyle = '#6b1730'; c.fill(); c.lineWidth = 3; c.stroke(); } c.restore(); }),
+      drawPlates: c => a.forEach((q, i) => { const p = LL.plates[i]; c.beginPath(); c.ellipse(p.x, p.y, p.rx, p.ry, 0, 0, 7); c.fillStyle = '#fffdf4'; c.fill(); c.lineWidth = 4; c.strokeStyle = '#5a3a22'; c.stroke(); c.font = '900 28px ui-rounded, system-ui'; c.textAlign = 'center'; c.fillStyle = '#5a3a22'; c.fillText(q.text, p.x, p.y + 10); }),
+      drawTongues: c => a.forEach((q, i) => { if (!q.t) return; const m = G.mouth(i); for (const [w, s] of [[20, '#7a1838'], [13, '#ff7d8f']]) { c.beginPath(); c.moveTo(m.x, m.y); c.lineTo(q.t[0], q.t[1]); c.lineWidth = w; c.lineCap = 'round'; c.strokeStyle = s; c.stroke(); } }) }; return G; })();
+  const SKY = [['#8fd6f2', '#d9f3e0', '#fff7e6', '#f6c9c9'], ['#9fe3ee', '#e6f7d8', '#f3fbe4', '#bfe3c8'], ['#2b2560', '#6a5bb8', '#efe9ff', '#c9bdf2']];
+  const stubScene = { place() {}, cloth() {}, pip() {}, hitPip: (x, y) => x < L.pip.x + L.pip.s * .8 && y > L.pip.y - L.pip.s, word: t => { stubScene.w = [t, 900]; }, hand() {}, shake() {}, slow() {}, hop() {}, dance() {}, step: dt => { if (stubScene.w && (stubScene.w[1] -= dt) < 0) stubScene.w = null; },
+    back: c => { const s = SKY[place], q = c.createLinearGradient(0, 0, 0, (L.edge || L.H) + 1); q.addColorStop(0, s[0]); q.addColorStop(1, s[1]); c.fillStyle = q; c.fillRect(0, 0, L.W, L.H); },
+    table: c => { const s = SKY[place], e = L.edge || 0, k = L.big ? 56 : 44; c.fillStyle = s[2]; c.fillRect(0, e, L.W, L.H); c.globalAlpha = .42; c.fillStyle = s[3]; for (let y = 0; y * k < L.H; y++) for (let x = y % 2; x * k < L.W; x += 2) c.fillRect(x * k, e + y * k, k, k); c.globalAlpha = 1; if (e) { c.fillStyle = '#5a3a22'; c.fillRect(0, e - 2, L.W, 4); } },
+    front: c => { if (!stubScene.w) return; c.font = '900 64px ui-rounded, system-ui'; c.textAlign = 'center'; c.lineWidth = 14; c.lineJoin = 'round'; c.strokeStyle = '#5a1f3a'; c.strokeText(stubScene.w[0], L.W / 2, L.H * .45); c.fillStyle = '#ffe067'; c.fillText(stubScene.w[0], L.W / 2, L.H * .45); } };
+  if (stub || !GU.guests || !GU.guests.set) GU.guests = stubGuests; if (stub || !GU.scene || !GU.scene.back) GU.scene = stubScene;
+  const quiet = new Proxy({}, { get: () => () => {} }); if (!GU.audio || Q.get('mute') === '1') GU.audio = quiet;
+  if (!GU.show || !GU.show.play) {                                      // the smallest show that works, when show.js is not there
+    let list = [], t = 0; const at = (ms, fn) => list.push([t + ms, fn]);
+    GU.show = { scale: 1, at, clear: () => { list = []; }, flush() {}, begin() {}, note() {}, plates() {}, faces() {}, step: dt => { t += dt; for (const q of list.slice()) if (q[0] <= t) { list.splice(list.indexOf(q), 1); q[1](); } },
+      play: (ev, X, L) => { const e = ev[0]; if (e.t === 'cut') J.cut(e); if (e.t === 'undo') at(240, () => J.sync(X)); if (e.t === 'count') J.count(e.piece || 0, e.axis, 110, () => {});
+        for (const q of ev) if (q.t === 'eat' || q.t === 'nibble') at(200, () => { const m = GU.guests.mouth(q.guest); J.eat(q.piece, { strips: q.strips, axis: e.axis || 'v', x: m.x, y: m.y, ms: 70, from: q.guest }); }); else if (q.t === 'miss' || q.t === 'setup') at(160, () => q.pieces.forEach(p => J.count(p, e.axis, 60, () => {})));
+        if (e.t === 'chop') { const m = GU.guests.mouth(0); J.eat(0, { strips: e.strips, axis: 'v', x: m.x, y: m.y, ms: 60, from: 0 }); at(200, () => J.roll(e.strips - e.extra, 0)); if (e.extra) at(500, () => J.roll(0, e.extra)); } return 0; } };
+  }
+
+  // ---- a table on the bench
+  const tables = GU.PARTIES.flat().filter(c => typeof c === 'object');
+  function make(id) {
+    const tall = GU.tall(...SIZES[size]); if (/^roll/.test(id)) return R.newRoll(+id.slice(4) || 8, [7, 3, 6, 4, 8], ['waddles', 'doodle', 'capy', 'momo', 'dash']);
+    const m = /^(\d+)x(\d+)(?::([\d,]+))?$/.exec(id), c = m ? { id, w: +m[1], h: +m[2], g: m[3] ? m[3].split(',').map(Number) : [m[1] * 1, m[1] * m[2] - m[1]], who: GU.WHO.slice(1, 5).join(' ') } : tables.find(t => t.id === id) || tables[0]; return R.newTable(c, tall, c.who.split(' '));
+  }
+  function fit(W, H, s) { const k = Math.min(devicePixelRatio || 1, 2); cv.width = W * k; cv.height = H * k; cv.style.width = W + 'px'; cv.style.height = H + 'px'; L = GU.layout(W, H, s, X.kind === 'roll' ? { kind: 'roll', S: X.S } : { kind: 'table', w: X.w, h: X.h, n: X.guests.length }); L.safe = s; }
+  const cast = () => X.kind === 'roll' ? X.asks.slice(X.i, X.i + 2).map(a => ({ who: a.who, n: a.n })) : X.guests.map(q => ({ who: q.who, n: q.n, same: q.same }));
+  function loadTable(id, lk) {
+    if (id) spec = id; if (lk) look = lk; GU.show.clear(); X = make(spec); X.look = look; fit(...SIZES[size]); knife = pull = null; J.place(place); safe('begin', () => GU.show.begin(X)); safe('scene.place', () => { GU.scene.place(place, 0); GU.scene.cloth(place * 2, 'fade'); });
+    safe('guests.set', () => { GU.guests.set(cast(), L); GU.guests.hats && GU.guests.hats('on'); GU.show.plates && GU.show.plates(X); }); J.set(X, L, look); say('');
+  }
+  const say = t => { $('#log') && ($('#log').textContent = t); };
+  function run(ev) { if (!ev || !ev.length) return; say(ev.map(e => JSON.stringify(e)).join('\n')); const f = safe('show', () => GU.show.play(ev, X, L, { grew: [], cloth: 1 })); if (X.done) GU.show.at((f || 900) + 600, () => { if (!ST.hold) loadTable(); }); }
+  const first = () => X.pieces ? X.pieces.slice().sort((a, b) => b.w * b.h - a.w * a.h)[0] : { id: 0 }, note = () => safe('note', () => GU.show.note(X));
+  const cut = (id, axis, k) => { J.wire(null); note(); run(X.kind === 'roll' ? R.chop(X, k) : R.cut(X, id, axis, k)); };
+  const onRoll = fn => () => { if (X.kind !== 'roll') loadTable('roll8'); else if (!X.done) fn(); }, onTable = fn => () => { if (X.kind === 'roll') loadTable('12b'); else if (!X.done) fn(); };
+  const act = {
+    'slide in': () => loadTable(), poke: () => { const r = X.kind === 'roll' ? { x: L.jelly.x, y: L.jelly.y, w: L.cell * 10, h: L.cell * X.S } : L.rect(first()); J.poke(r.x + r.w * .4, r.y + r.h * .45, 0, 0); }, drag: () => { const r = L.rect(first()); for (let i = 0; i < 9; i++) GU.show.at(i * 16, () => J.poke(r.x + r.w * (.2 + i * .07), r.y + r.h * .5, 8, 1)); },
+    'wire dotted': () => { const p = first(); J.wire({ piece: p.id, axis: 'v', k: Math.max(1, (p.w || 10) * .4 | 0), n: p.w || 10, armed: false }); }, 'wire solid': () => { const p = first(); J.wire({ piece: p.id, axis: 'v', k: Math.max(1, (p.w || 10) * .4 | 0), n: p.w || 10, armed: true }); }, 'wire across': () => { const p = first(); J.wire({ piece: p.id, axis: 'h', k: Math.max(1, p.h * .4 | 0), n: p.h, armed: true }); }, 'wire off': () => J.wire(null),
+    best: () => { if (X.kind === 'roll') return cut(0, 'v', X.asks[X.i].left); const h = R.hint(X); if (h && h.do === 'cut') cut(h.piece, h.axis, h.k); else if (h && h.do === 'lick') { note(); run(R.lick(X, h.guest, h.piece)); } else if (h) act.undo(); },
+    miss: () => { for (const p of X.pieces || []) for (const axis of ['v', 'h']) for (let k = 1; k < (axis === 'v' ? p.w : p.h); k++) { const a = k * (axis === 'v' ? p.h : p.w), w = R.wants(X); if (!w.includes(a) && !w.includes(p.w * p.h - a)) return cut(p.id, axis, k); } say('no such slice here'); },
+    'any slice': () => { const p = GU.pick(X.pieces.filter(q => q.w * q.h > 1), Math.random); if (!p) return; const v = p.h < 2 || (p.w > 1 && Math.random() < .5); cut(p.id, v ? 'v' : 'h', 1 + Math.floor(Math.random() * ((v ? p.w : p.h) - 1))); }, undo: () => { if (X.kind !== 'roll') { note(); run(R.undo(X)); } },
+    count: () => { note(); run(X.kind === 'roll' ? R.countRoll(X) : R.count(X, first().id)); }, shiver: () => J.shiver(first().id), refuse: () => { const p = first(), i = X.guests.findIndex(q => !q.fed && q.want < p.w * p.h); if (i >= 0) run(R.lick(X, i, p.id)); }, lick: () => { for (const p of X.pieces) { const i = X.guests.findIndex(q => !q.fed && !q.bites && q.want > p.w * p.h); if (i >= 0) { note(); return run(R.lick(X, i, p.id)); } } say('nothing small enough: slice first'); },
+    select: () => { const s = X.pieces.map(p => p.id); act.sel = act.sel === undefined ? 0 : act.sel + 1; J.select(s[act.sel % s.length]); }, 'chop short': () => cut(0, 'v', X.asks[X.i].left - 1), 'chop clean': () => cut(0, 'v', X.asks[X.i].left), 'chop long': () => cut(0, 'v', Math.min(9, X.asks[X.i].left + 1)),
+    turn: () => { size = size === 'phone' ? 'side' : 'phone'; fit(...SIZES[size]); safe("flush", () => GU.show.flush()); GU.show.clear(); safe("turn", () => GU.guests.layout(L)); J.set(X, L, look, true); }
+  };
+
+  for (const k of ['chop short', 'chop clean', 'chop long']) act[k] = onRoll(act[k]); for (const k of ['drag', 'wire across', 'miss', 'any slice', 'shiver', 'refuse', 'lick', 'select']) act[k] = onTable(act[k]);
+
+  // ---- the loop, the finger
+  function advance(dt) { safe('show.step', () => GU.show.step(dt)); const s = dt * (GU.show.scale || 1); J.step(s); safe('guests.step', () => GU.guests.step(s)); safe('scene.step', () => GU.scene.step(dt)); now += dt; }
+  function draw(c) { c = c || g; const k = c.canvas.width / L.W; c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, L.W, L.H); if (only) stubScene.back(c); else { safe('back', () => GU.scene.back(c)); safe('heads', () => GU.guests.drawHeads(c)); } safe('table', () => (only ? stubScene : GU.scene).table(c)); J.draw(c); if (!only) { safe('plates', () => GU.guests.drawPlates(c)); safe('tongues', () => GU.guests.drawTongues(c)); } J.drawFly(c); if (!only) safe('front', () => GU.scene.front(c)); }
+  const boxes = () => X.kind === 'roll' ? [{ id: 0, w: 10, h: X.S, r: { x: L.jelly.x, y: L.jelly.y, w: L.W - L.jelly.x, h: X.S * L.cell } }] : X.pieces.map(p => ({ id: p.id, w: p.w, h: p.h, r: L.rect(p) }));
+  const xy = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * L.W / r.width, (e.clientY - r.top) * L.H / r.height]; };
+  let last = [0, 0]; cv.addEventListener('pointerdown', e => { e.preventDefault(); cv.setPointerCapture(e.pointerId); safe('unlock', () => GU.audio.unlock()); const [x, y] = last = xy(e); if (GU.scene.hitPip(x, y)) return act.undo(); const i = X.kind === 'roll' ? -1 : GU.guests.at(x, y); if (i >= 0 && !X.guests[i].fed) { pull = i; return; } knife = GU.knife.start(boxes(), x, y, performance.now(), L.cell, X.kind === 'roll' ? 'v' : null); });
+  cv.addEventListener('pointermove', e => { const [x, y] = xy(e), dx = x - last[0], dy = y - last[1]; last = [x, y]; if (pull !== null) return GU.guests.tongue(pull, x, y); if (!knife) return; J.wire(GU.knife.move(knife, x, y, performance.now())); J.poke(x, y, dx, dy); });
+  const up = e => { const [x, y] = last; if (pull !== null) { const p = X.pieces.find(q => { const r = L.rect(q); return x > r.x - 28 && x < r.x + r.w + 28 && y > r.y - 28 && y < r.y + r.h + 28; }), i = pull; pull = null; if (p) { note(); run(R.lick(X, i, p.id)); } else GU.guests.tongue(i, null); return; } if (!knife) return; const k = GU.knife.end(knife); knife = null; J.wire(null); if (!k) return; if (k.t === 'cut') cut(k.piece, k.axis, k.k); else { J.poke(x, y, 0, 0); note(); run(X.kind === 'roll' ? R.countRoll(X) : R.count(X, k.piece)); } };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', () => { knife = pull = null; J.wire(null); });
+  let t0 = performance.now(); (function loop(t) { requestAnimationFrame(loop); const dt = Math.min(50, Math.max(0, t - t0)); t0 = t; if (paused || !X) return; advance(dt * slow); draw(); })(t0);
+  const ST = window.ST = { act, cut, get X() { return X; }, get L() { return L; }, load: loadTable, hold: false, pause: v => { paused = v; }, tick: ms => { for (let q = 0; q < ms - .01; q += 1000 / 60) advance(Math.min(1000 / 60, ms - q)); draw(); }, draw, size: s => { size = s; loadTable(); }, place: p => { place = p; loadTable(); }, missing: MISSING };
+
+  // ---- buttons
+  const bar = $('#bar'), head = t => { const h = document.createElement('h4'); h.textContent = t; bar.append(h); }, btn = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { fn(); }; bar.append(b); return b; };
+  const pickOne = (names, get, set) => { const bs = names.map(([n, v]) => btn(n, () => { set(v); mark(); })), mark = () => bs.forEach((b, i) => b.classList.toggle('on', names[i][1] === get())); mark(); };
+  head('table'); const sel = document.createElement('select'); for (const t of tables.map(t => t.id).concat([2, 3, 4, 5, 6, 7, 8, 9].map(n => 'roll' + n), ['9x10', '10x10', '2x2', '2x9'])) sel.add(new Option(t + (/\d[a-d]$/.test(t) ? '  ' + (q => q.w + ' x ' + q.h + ' : ' + q.g)(tables.find(q => q.id === t)) : ''), t)); sel.value = spec; sel.onchange = () => loadTable(sel.value); bar.append(sel);
+  head('look'); pickOne([['clear', 'clear'], ['edge', 'edge'], ['cloudy', 'cloudy']], () => look, v => { look = v; X.look = v; J.look(v); }); head('place'); pickOne([['grove', 0], ['pond', 1], ['moon', 2]], () => place, v => { place = v; J.place(v, 600); safe('scene.place', () => GU.scene.place(v, 600)); }); head('screen'); pickOne(Object.keys(SIZES).map(k => [k, k]), () => size, v => { size = v; loadTable(); });
+  head('events'); for (const k of Object.keys(act)) btn(k, act[k]);
+  head('time'); pickOne([['x1', 1], ['x.3', .3], ['x.1', .1]], () => slow, v => { slow = v; }); btn('pause', () => { paused = !paused; }); btn('+1 frame', () => { paused = true; ST.tick(1000 / 60); }); btn('calm', () => { J.calm = GU.reduced = !J.calm; }); btn('all poses', () => { location.search = '?sheet=1&stub=1'; });
+  const lg = document.createElement('div'); lg.id = 'log'; bar.append(lg); if (MISSING.length) { head('not there yet'); bar.append(MISSING.join(', ')); }
+  if (Q.has('bare')) document.body.classList.add('bare');
+  loadTable();
+
+  // ---- every pose on one page
+  if (Q.get('sheet')) {
+    paused = true; ST.hold = true; document.body.classList.add('bare'); $('#room').style.display = 'none'; const sh = document.createElement('div'); sh.id = 'sheet'; document.body.append(sh); GU.WHO.forEach(w => { face[w] = face[w] || Object.assign(new Image(), { src: 'assets/snack-rally/racers/' + w + '.png' }); }); await Promise.all(Object.values(face).map(i => i.decode().catch(() => 0)));
+    const pose = (name, id, lk, pl, go, ms) => { place = pl; J.place(pl); loadTable(id, lk); ST.tick(1500); go && go(); ST.tick(ms || 16); const c = document.createElement('canvas'), k = 1.4, f = document.createElement('figure'), t = document.createElement('figcaption'); c.width = L.W * k * .8; c.height = L.H * k * .8; c.style.width = L.W * .62 + 'px'; draw(c.getContext('2d')); t.textContent = name; f.append(c, t); sh.append(f); };
+    pose('clear', '7d', 'clear', 0); pose('edge', '7d', 'edge', 1); pose('cloudy', '7d', 'cloudy', 2); pose('poked', '7d', 'clear', 0, act.poke, 70); pose('wire dotted', '7d', 'clear', 0, act['wire dotted'], 200); pose('wire solid', '7d', 'clear', 0, act['wire solid'], 200); pose('wire across', '12b', 'cloudy', 2, act['wire across'], 200);
+    pose('just cut', '12b', 'clear', 0, () => cut(0, 'v', 4), 60); pose('a miss, counting', '12b', 'edge', 1, () => cut(0, 'v', 4), 380); pose('a miss, told', '12b', 'cloudy', 2, () => cut(0, 'v', 4), 1700); pose('eating', '12b', 'clear', 0, () => cut(0, 'v', 3), 330); pose('double', '1e', 'clear', 0, () => { act.best(); ST.tick(1200); act.best(); }, 560); pose('count', '9d', 'cloudy', 2, act.count, 900);
+    pose('refused', '7d', 'clear', 1, () => { cut(0, 'v', 5); ST.tick(1500); act.refuse(); }, 240); pose('healing', '12b', 'clear', 0, () => { cut(0, 'v', 3); ST.tick(1500); act.undo(); }, 350); pose('roll', 'roll8', 'clear', 0); pose('roll, wire', 'roll7', 'cloudy', 2, () => J.wire({ piece: 0, axis: 'v', k: 6, n: 10, armed: true }), 200); pose('roll, chop', 'roll8', 'clear', 1, act['chop clean'], 200); pose('roll, one too many', 'roll6', 'clear', 0, act['chop long'], 900);
+    document.title = 'ready';
+  }
+  window.READY = true;
+})();
+</script></body></html>

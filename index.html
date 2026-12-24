@@ -129,7 +129,6 @@
     .coin-cat { --accent: #ffd166; --accent2: #df5a3a; }
     .jumpy { --accent: #7fe3ff; --accent2: #ff9d5c; }
 
-    .game-card.wide { grid-column: 1 / -1; }
 
     .card-copy { min-width: 0; position: relative; z-index: 2; }
 
@@ -205,7 +204,7 @@
     .defenders { --accent: #7fe3ff; --accent2: #ffd15c; }
     .defenders-art { display: flex; align-items: center; justify-content: center; gap: 6px; }
     .defenders-capy { width: 84px; height: 84px; object-fit: contain; filter: drop-shadow(0 8px 6px #08031377); }
-    .defenders-diamonds { font-size: 26px; letter-spacing: -4px; filter: drop-shadow(0 5px 5px #08031377); }
+    .defenders-diamonds { width: 1.1em; font-size: 26px; line-height: 1.15; letter-spacing: -4px; filter: drop-shadow(0 5px 5px #08031377); }
     .paper { --accent: #fff3c4; --accent2: #9cc7ea; }
     .paper-art { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 44px; filter: drop-shadow(0 8px 6px #08031377); }
     .paper-art span:nth-child(2) { font-size: 60px; }
@@ -226,21 +225,44 @@
 
     kbd { padding: 2px 6px; border: 1px solid #fff2; border-radius: 5px; color: #e8dafc; background: #fff1; font: inherit; }
 
-    @media (max-width: 820px) {
-      .shell { justify-content: flex-start; }
-      .game-card { grid-template-columns: minmax(0, 1fr) 145px; }
-      .card-art { transform: scale(.86); }
+    /* The last card stretches to fill its row, so any number of games ends in a full grid. */
+    @media (min-width: 1080px) {
+      .shell { width: min(1240px, calc(100% - 48px)); }
+      .game-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .game-card { min-height: 200px; grid-template-columns: minmax(0, 1fr) 132px; padding: 20px 14px 18px 22px; }
+      .card-art { zoom: .78; }
+      .game-card h2 { font-size: 26px; }
+      .game-card:last-child:nth-child(3n + 1) { grid-column: span 3; }
+      .game-card:last-child:nth-child(3n + 2) { grid-column: span 2; }
     }
 
+    @media (max-width: 1079px) {
+      .shell { justify-content: flex-start; }
+      .game-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
+    }
+
+    @media (max-width: 860px) {
+      .game-card { grid-template-columns: minmax(0, 1fr) 135px; padding: 20px 12px 18px 20px; }
+      .card-art { zoom: .76; }
+    }
+
+    /* Phones: picture tiles, two across. The picture and the name do the choosing. */
     @media (max-width: 660px) {
       .shell { width: min(100% - 20px, 520px); padding-top: 18px; }
       .hero { align-items: center; margin-bottom: 16px; }
       .arcade-token { width: 66px; height: 66px; border-radius: 21px; font-size: 36px; }
-      .game-grid { grid-template-columns: 1fr; gap: 12px; }
-      .game-card { min-height: 184px; grid-template-columns: minmax(0, 1fr) 125px; padding: 18px 13px 18px 19px; border-radius: 23px; }
-      .card-art { height: 145px; transform: scale(.76); }
-      .game-card p { min-height: 0; }
+      .game-grid { gap: 10px; }
+      .game-card { min-height: 0; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; padding: 10px 10px 14px; border-radius: 22px; text-align: center; }
+      .card-art { order: -1; height: 180px; zoom: .64; }
+      .game-card h2 { font-size: 18px; line-height: 1.12; letter-spacing: -.3px; }
+      .game-card p, .game-card .play, .card-top { display: none; }
       .footer { flex-direction: column; text-align: center; align-items: center; }
+      .footer span + span { display: none; }
+    }
+
+    /* Three things side by side need a little more room. */
+    @media (max-width: 860px), (min-width: 1080px) {
+      .race-art, .defenders-art { zoom: .64; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -331,7 +353,7 @@
           <span class="race-unicorn">🦄</span>
         </div>
       </a>
-      <a class="game-card salon wide" href="capy-salon.html" data-key="7">
+      <a class="game-card salon" href="capy-salon.html" data-key="7">
         <div class="card-copy">
           <div class="card-top"><span class="number">7</span><span class="genre">Salon &amp; styling</span></div>
           <h2>Capy Salon</h2>
@@ -344,7 +366,7 @@
           <span class="salon-unicorn">🦄</span>
         </div>
       </a>
-      <a class="game-card defenders wide" href="capycorn-defenders.html" data-key="8">
+      <a class="game-card defenders" href="capycorn-defenders.html" data-key="8">
         <div class="card-copy">
           <div class="card-top"><span class="number">8</span><span class="genre">2-player shooter</span></div>
           <h2>Capycorn Defenders</h2>
@@ -357,7 +379,7 @@
           <img class="defenders-cheetah" src="assets/cheetahs/normal.png" alt="">
         </div>
       </a>
-      <a class="game-card paper wide" href="paper-ghost.html" data-key="9">
+      <a class="game-card paper" href="paper-ghost.html" data-key="9">
         <div class="card-copy">
           <div class="card-top"><span class="number">9</span><span class="genre">Print &amp; play</span></div>
           <h2>Doodle's Paper House</h2>
@@ -368,42 +390,42 @@
           <span>🖍️</span><span>👻</span><span>✂️</span>
         </div>
       </a>
-      <a class="game-card race wide" href="lazy-river.html" data-key="0">
+      <a class="game-card race" href="lazy-river.html" data-key="0">
         <div class="card-copy"><div class="card-top"><span class="number">0</span><span class="genre">River puzzle</span></div>
           <h2>Capy’s Lazy River</h2><p>Turn the lily pads and float a sleepy capy all the way to the Snack Palace.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/capy-reference/chill-capy.png" alt="">🍊</div>
       </a>
-      <a class="game-card salon wide" href="dont-wake-capy.html" data-key="p">
+      <a class="game-card salon" href="dont-wake-capy.html" data-key="p">
         <div class="card-copy"><div class="card-top"><span class="number">P</span><span class="genre">2-player picnic</span></div>
           <h2>Don’t Wake Capy</h2><p>Sneak a snack or tiptoe home. Your friend inherits every bit of noise you leave behind.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/capy-reference/chill-capy.png" alt="">🥨</div>
       </a>
-      <a class="game-card race wide" href="moving-day.html" data-key="m">
+      <a class="game-card race" href="moving-day.html" data-key="m">
         <div class="card-copy"><div class="card-top"><span class="number">M</span><span class="genre">Moving puzzle</span></div>
           <h2>Moving Day</h2><p>Help Momo and Pip squeeze one big couch through the shop and onto the ferry.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/capy-reference/chill-capy.png" alt="">🛋️</div>
       </a>
-      <a class="game-card jumpy wide" href="capy-creek.html" data-key="c">
+      <a class="game-card jumpy" href="capy-creek.html" data-key="c">
         <div class="card-copy"><div class="card-top"><span class="number">C</span><span class="genre">Platformer</span></div>
           <h2>Capy Creek</h2><p>Run, jump and swim through three rainy worlds to reach the hot spring.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/capy-driver-sprite.png" alt="">🌧️</div>
       </a>
-      <a class="game-card race wide" href="snack-rally.html" data-key="r">
+      <a class="game-card race" href="snack-rally.html" data-key="r">
         <div class="card-copy"><div class="card-top"><span class="number">R</span><span class="genre">Kart racing</span></div>
           <h2>Snack Rally</h2><p>Race eight silly karts, grab a lunchbox and splat your rivals with berries and melons. One or two players.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/snack-rally/card.png" alt="">🍉</div>
       </a>
-      <a class="game-card capy wide" href="orange-squad.html" data-key="o">
+      <a class="game-card capy" href="orange-squad.html" data-key="o">
         <div class="card-copy"><div class="card-top"><span class="number">O</span><span class="genre">Co-op shooter</span></div>
           <h2>Orange Squad</h2><p>Capy and Sparkle splat cheetah invaders with oranges, guard the Snack Palace and close the portals. One or two players.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/orange-squad/ui-card.png" alt="">🍊</div>
       </a>
-      <a class="game-card salon wide" href="snack-fort.html" data-key="f">
+      <a class="game-card salon" href="snack-fort.html" data-key="f">
         <div class="card-copy"><div class="card-top"><span class="number">F</span><span class="genre">Build &amp; survive</span></div>
           <h2>Snack Fort</h2><p>Build a squishy clay house by day. At night, sneaky cheetahs bounce, splash and nap their way through it. One or two players.</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/snack-fort/card.png" alt="">🧁</div>
       </a>
-      <a class="game-card salon wide" href="gulp.html" data-key="g">
+      <a class="game-card salon" href="gulp.html" data-key="g">
         <div class="card-copy"><div class="card-top"><span class="number">G</span><span class="genre">Slice puzzle</span></div>
           <h2>Gulp!</h2><p>Slice the giant jelly so every hungry guest gets exactly their number. Can one swipe feed two?</p><span class="play">Play game <span>▶</span></span></div>
         <div class="card-art paper-art" aria-hidden="true"><img class="race-capy" src="assets/gulp/card.png" alt="">🍊</div>

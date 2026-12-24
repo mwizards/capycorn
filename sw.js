@@ -1,4 +1,4 @@
-const CACHE = 'capycorn-v22';
+const CACHE = 'capycorn-v23';
 const ASSETS = [
   './',
   './index.html',
